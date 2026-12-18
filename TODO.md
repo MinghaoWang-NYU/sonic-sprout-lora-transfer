@@ -35,6 +35,9 @@ Deadline: report + repository, 2026-12-22 23:59 ET. Plan and rationale: the Clau
       `jobs/h2.queue`, run in parallel since 12-18 02:30 by `scripts/worker.sh` on GPUs 4, 6 and 7 (GPU 7 after M1):
       B1, h2p3 M1, h2p3 B0, B2, M3, M2, ranks 4/32, scopes S-a/S-b, second seeds (M1, B1), rank 8, B2 seed 1.
       Every checkpoint is evaluated with seed 0 whatever seed the run trained with.
+      Watched since 12-18 02:55 by `scripts/monitor.py` (tmux p3mon): results refreshed as each run ends,
+      crashed runs re-queued once, status in `logs/status.md`; `scripts/autoscale.sh` (tmux p3scale) adds
+      workers on GPUs idle for 15 min (at most 5 workers).
 - [x] Self-made pipeline on H2 (robot type `h2p3`, `scripts/setup_robot.sh h2p3 ...`): MJCF from the URDF, robot module,
       robot info, own SOMA Retargeter calibration (bounding-box scale 1.018, G1 IK weights), 8 check clips + videos;
       vs the shipped H2 calibration: root 0.3 cm, joints 2-2.5 deg apart.
