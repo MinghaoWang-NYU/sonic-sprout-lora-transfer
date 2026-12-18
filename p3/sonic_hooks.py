@@ -6,9 +6,33 @@ import os
 from math import prod
 
 
+def check_robot_order(env) -> None:
+    """Fail fast if the robot module's Isaac Lab joint or body order differs from the simulated
+    articulation's. The module's index arrays convert the motion data (MuJoCo order), and the robot
+    info the adapter reads (configs/robots/<robot>.json) is exported from it, so a different order
+    would silently scramble references, observations and actions."""
+    import importlib
+
+    robot = env.env.scene["robot"]
+    rtype = str(env.config["robot"]["type"])
+    try:
+        module = importlib.import_module(f"gear_sonic.envs.manager_env.robots.{rtype}")
+    except ImportError:
+        return
+    up = rtype.upper()
+    for attr, sim in ((f"{up}_ISAACLAB_DOF_NAMES", list(robot.data.joint_names)),
+                      (f"{up}_ISAACLAB_JOINTS", list(robot.data.body_names))):
+        ours = getattr(module, attr, None)
+        if ours is not None and list(ours) != sim:
+            raise ValueError(f"[p3] {attr} of robot module {rtype} differs from the simulated order:\n"
+                             f"  module    {list(ours)}\n  simulated {sim}")
+
+
 def register_obs_layout(env) -> None:
     """Store the flat slice of every observation term of the policy and critic groups in
-    env.config.obs.term_slices, so the embodiment adapter can rewrite them term by term."""
+    env.config.obs.term_slices, so the embodiment adapter can rewrite them term by term.
+    Also checks the robot module's joint and body order against the simulation first."""
+    check_robot_order(env)
     om = env.env.observation_manager
     slices = {}
     for group in ("policy", "critic"):

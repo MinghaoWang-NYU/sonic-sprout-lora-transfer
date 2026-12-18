@@ -1,0 +1,129 @@
+# Reviewed 2026-12-18 (scripts/fit_joint_map.py via setup_robot.sh map, pairs from pairs_sprout.yaml):
+# for every pair the sign from the joint axes in the calibration pose agrees with the paired
+# retargets (|corr| 0.46-1.00; lowest for the shoulder roll, which barely moves in these clips);
+# offsets are the calibration angles (arms), 0 elsewhere. The hip pitch axes differ by 25 deg
+# (Sprout's tilted hip pitch, dot 0.906).
+source: g1_model_12_dex
+target: sprout
+note: 'drafted by scripts/fit_joint_map.py: sign from the joint axes with the target
+  in its calibration pose {''left_shoulder_roll_joint'': -1.75, ''right_shoulder_roll_joint'':
+  1.75, ''left_shoulder_yaw_joint'': -0.2, ''right_shoulder_yaw_joint'': -0.2, ''left_elbow_joint'':
+  -1.7, ''right_elbow_joint'': 1.7}, offset pose; target joints without a G1 joint:
+  [''neck_yaw_joint'', ''neck_pitch_joint'', ''left_gripper_joint'', ''right_gripper_joint'']'
+joints:
+  left_hip_pitch_joint:
+    target: left_hip_pitch_joint
+    sign: 1
+    offset: 0.0
+  right_hip_pitch_joint:
+    target: right_hip_pitch_joint
+    sign: 1
+    offset: 0.0
+  waist_yaw_joint:
+    target: waist_yaw_joint
+    sign: 1
+    offset: 0.0
+  left_hip_roll_joint:
+    target: left_hip_roll_joint
+    sign: 1
+    offset: 0.0
+  right_hip_roll_joint:
+    target: right_hip_roll_joint
+    sign: 1
+    offset: 0.0
+  waist_roll_joint:
+    target: null
+    sign: 1
+    offset: 0.0
+  left_hip_yaw_joint:
+    target: left_hip_yaw_joint
+    sign: 1
+    offset: 0.0
+  right_hip_yaw_joint:
+    target: right_hip_yaw_joint
+    sign: 1
+    offset: 0.0
+  waist_pitch_joint:
+    target: null
+    sign: 1
+    offset: 0.0
+  left_knee_joint:
+    target: left_knee_joint
+    sign: 1
+    offset: 0.0
+  right_knee_joint:
+    target: right_knee_joint
+    sign: 1
+    offset: 0.0
+  left_shoulder_pitch_joint:
+    target: left_shoulder_pitch_joint
+    sign: 1
+    offset: 0.0
+  right_shoulder_pitch_joint:
+    target: right_shoulder_pitch_joint
+    sign: 1
+    offset: 0.0
+  left_ankle_pitch_joint:
+    target: left_ankle_joint
+    sign: 1
+    offset: 0.0
+  right_ankle_pitch_joint:
+    target: right_ankle_joint
+    sign: 1
+    offset: 0.0
+  left_shoulder_roll_joint:
+    target: left_shoulder_roll_joint
+    sign: 1
+    offset: -1.75
+  right_shoulder_roll_joint:
+    target: right_shoulder_roll_joint
+    sign: 1
+    offset: 1.75
+  left_ankle_roll_joint:
+    target: null
+    sign: 1
+    offset: 0.0
+  right_ankle_roll_joint:
+    target: null
+    sign: 1
+    offset: 0.0
+  left_shoulder_yaw_joint:
+    target: left_shoulder_yaw_joint
+    sign: -1
+    offset: -0.2
+  right_shoulder_yaw_joint:
+    target: right_shoulder_yaw_joint
+    sign: 1
+    offset: -0.2
+  left_elbow_joint:
+    target: left_elbow_joint
+    sign: 1
+    offset: -1.7
+  right_elbow_joint:
+    target: right_elbow_joint
+    sign: -1
+    offset: 1.7
+  left_wrist_roll_joint:
+    target: left_wrist_roll_joint
+    sign: 1
+    offset: 0.0
+  right_wrist_roll_joint:
+    target: right_wrist_roll_joint
+    sign: -1
+    offset: 0.0
+  left_wrist_pitch_joint:
+    target: null
+    sign: 1
+    offset: 0.0
+  right_wrist_pitch_joint:
+    target: null
+    sign: 1
+    offset: 0.0
+  left_wrist_yaw_joint:
+    target: left_wrist_pitch_joint
+    sign: 1
+    offset: 0.0
+  right_wrist_yaw_joint:
+    target: right_wrist_pitch_joint
+    sign: 1
+    offset: 0.0

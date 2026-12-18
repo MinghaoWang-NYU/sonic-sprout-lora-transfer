@@ -3,12 +3,15 @@
 MJCF, following the new-embodiment guide (user_guide/new_embodiments.html) and the shipped
 gear_sonic/envs/manager_env/robots/h2.py:
 
-- Isaac Lab order: bodies and joints breadth-first over the URDF tree with fixed joints merged
-  (children in file order), which reproduces the shipped G1 and H2 lists (--check);
+- Isaac Lab order: bodies and joints breadth-first over the URDF tree with fixed joints merged and
+  each link's children sorted by name, which reproduces the shipped G1 and H2 lists (--check) and
+  the order Isaac Lab gives Sprout (file order does not: in Sprout's re-rooted URDF the waist joint
+  comes before the hips and the neck before the shoulders);
 - MuJoCo order: bodies depth-first and hinge joints in document order of the MJCF (the motion
   library's order); the index arrays convert between the two;
 - PD gains from armature, natural frequency and damping ratio (stiffness = armature * w^2,
-  damping = 2 * zeta * armature * w); action scale = 0.25 * effort / stiffness;
+  damping = 2 * zeta * armature * w) unless the spec gives them; action scale = 0.25 * effort /
+  stiffness unless the spec gives one;
 - the URDF (+ meshes) and MJCF (+ meshes) are copied to sonic_patches/assets/ for apply.py.
 
   python scripts/make_robot_module.py configs/robots/<name>_module.yaml [--check gear_sonic module]
@@ -23,8 +26,11 @@ Spec (YAML):
   natural_freq_hz: 10.0
   damping_ratio: 2.0
   armature: {regex: kg m^2}     # first matching regex wins; falls back to the MJCF joint armature
+  stiffness: {regex: N m/rad}   # optional; joints without a match: armature * w^2
+  damping: {regex: N m s/rad}   # optional; joints without a match: 2 * zeta * armature * w
   effort: {regex: N m}          # falls back to the URDF <limit effort>
   velocity: {regex: rad/s}      # falls back to the URDF <limit velocity>
+  action_scale: {regex: rad}    # optional; joints without a match: 0.25 * effort / stiffness
   vr_3points_bodies: [torso_link, left_wrist_link, right_wrist_link]
   foot_bodies: [left_foot_link, right_foot_link]
 """
@@ -48,7 +54,8 @@ from csv_to_motion_lib import parse_mjcf  # noqa: E402
 
 
 def urdf_order(urdf: str):
-    """Isaac Lab body and joint order: breadth-first over movable joints, fixed joints merged."""
+    """Isaac Lab body and joint order: breadth-first over movable joints, fixed joints merged,
+    children sorted by link name."""
     root_el = ET.parse(urdf).getroot()
     joints = []
     for j in root_el.findall("joint"):
@@ -74,7 +81,7 @@ def urdf_order(urdf: str):
 
     def movable_children(link):
         out = []
-        for j in children[link]:
+        for j in sorted(children[link], key=lambda j: j["child"]):
             if j["type"] == "fixed":
                 out.extend(movable_children(j["child"]))
             else:
@@ -203,7 +210,12 @@ def main() -> None:
         vel = first_match(spec.get("velocity"), n) or j["velocity"]
         if not arm or not eff or not vel:
             raise ValueError(f"{n}: need armature/effort/velocity (got {arm}, {eff}, {vel})")
-        rows[n] = (arm, arm * w * w, 2.0 * zeta * arm * w, eff, vel)
+        kp = first_match(spec.get("stiffness"), n)
+        kd = first_match(spec.get("damping"), n)
+        rows[n] = (arm, arm * w * w if kp is None else kp, 2.0 * zeta * arm * w if kd is None else kd,
+                   eff, vel)
+    scale_set = {n: v for n in rows if (v := first_match(spec.get("action_scale"), n)) is not None}
+    scale = {n: scale_set.get(n, 0.25 * r[3] / r[1]) for n, r in rows.items()}
 
     def dict_src(i):
         return "{" + ", ".join(f'"{n}": {r[i]!r}' for n, r in rows.items()) + "}"
@@ -279,6 +291,10 @@ def main() -> None:
         ")",
         "",
         f"{up}_ACTION_SCALE = {{n: 0.25 * {up}_EFFORT[n] / {up}_STIFFNESS[n] for n in {up}_STIFFNESS}}",
+    ] + ([
+        "# set in the robot spec (configs/robots/<name>_module.yaml, action_scale) instead of the rule above",
+        f"{up}_ACTION_SCALE.update({ {n: float(v) for n, v in scale_set.items()}!r})",
+    ] if scale_set else []) + [
         "",
         f"VR_3POINTS_BODY_NAMES = {list(spec['vr_3points_bodies'])!r}",
         f"FOOT_BODY_NAMES = {list(spec['foot_bodies'])!r}",
@@ -298,7 +314,7 @@ def main() -> None:
     print(f"wrote {out}: {len(il_bodies)} bodies, {len(il_dof)} joints; assets in sonic_patches/assets/")
     for n, r in rows.items():
         print(f"  {n:30s} armature {r[0]:.4g} kp {r[1]:8.2f} kd {r[2]:6.2f} effort {r[3]:6.1f} "
-              f"vel {r[4]:5.1f} action scale {0.25 * r[3] / r[1]:.3f}")
+              f"vel {r[4]:5.1f} action scale {scale[n]:.3f}{' (set)' if n in scale_set else ''}")
 
 
 if __name__ == "__main__":

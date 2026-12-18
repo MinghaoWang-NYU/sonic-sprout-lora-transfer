@@ -1,0 +1,50 @@
+# Fauna Sprout (27 joints) from Fauna's open model (github.com/Fauna-Robotics/fauna-lab, assets under
+# CC BY 4.0, copied to robots_private/sprout/ with its LICENSE and NOTICE). The URDF is re-rooted at
+# pelvis_link (scripts/reroot_urdf.py), so waist_yaw_joint's angle is minus the real robot's.
+name: sprout
+urdf: /local_data/mw5945/project3/robots_private/sprout/sprout.urdf
+mjcf: /local_data/mw5945/project3/robots_private/sprout/sprout_from_urdf.xml   # scripts/urdf_to_mjcf.py
+init_height: 0.66                 # pelvis 0.643 m above the floor in the default pose
+# default pose: fauna-lab SPROUT_CFG.init_state (same as the real robot's standing pose)
+default_pose: {".*_hip_pitch_joint": -0.06981317, ".*_knee_joint": 0.122173048, ".*_ankle_joint": -0.034906585,
+               ".*_shoulder_pitch_joint": 0.073303829, "left_shoulder_roll_joint": -1.420698011,
+               "right_shoulder_roll_joint": 1.420698011, ".*_shoulder_yaw_joint": 0.212930169,
+               "left_elbow_joint": -0.174532925, "right_elbow_joint": 0.174532925}
+natural_freq_hz: 10.0
+damping_ratio: 2.0
+# PD gains of Fauna's own RL training (fauna-lab envs/configs/robots.py: every motor group 32.5 / 1.0;
+# the released walk policy). SONIC's rule (10 Hz natural frequency, damping ratio 2) would give 97-153
+# N m/rad from Sprout's large armatures, so a 0.14 rad target error (SONIC's exploration noise) would
+# already ask the 30 N m knee for 70% of its torque; on G1 it asks for 10%.
+stiffness: {".*": 32.5}
+damping: {".*": 1.0}
+# motor parameters from fauna-lab packages/sprout-motor-params (JOINT_MOTORS, MOTOR_PARAMETERS)
+armature:
+  ".*_hip_(pitch|roll)_joint|.*_knee_joint|.*_ankle_joint": 0.03875        # motor-xl
+  ".*_hip_yaw_joint|waist_yaw_joint|.*_shoulder_pitch_joint": 0.024624      # motor-l
+  ".*": 0.027                                                               # motor-m, -s, -xs
+effort:
+  ".*_hip_(pitch|roll)_joint|.*_knee_joint|.*_ankle_joint": 30.0            # motor-xl
+  ".*_hip_yaw_joint|waist_yaw_joint|.*_shoulder_pitch_joint": 24.0          # motor-l
+  ".*_shoulder_(roll|yaw)_joint|.*_elbow_joint": 30.0                       # motor-m
+  ".*_wrist_roll_joint|neck_yaw_joint": 18.0                                # motor-s
+  ".*": 3.5                                                                 # motor-xs: wrist pitch, gripper, neck pitch
+velocity:                                                                   # the URDF's joint limits
+  ".*_hip_(pitch|roll)_joint|.*_knee_joint|.*_ankle_joint": 15.4
+  ".*_hip_yaw_joint|waist_yaw_joint|.*_shoulder_pitch_joint": 19.04
+  ".*_shoulder_(roll|yaw)_joint|.*_elbow_joint": 15.72
+  ".*_wrist_roll_joint|neck_yaw_joint": 16.76
+  ".*": 17.5
+# Action scale: each Sprout joint that the joint map (configs/mapping/g1_to_sprout.yaml) drives takes the
+# scale of its G1 joint, so the map is a pure +-1 per joint and one normalized action is the same joint
+# angle on both robots. SONIC's action-rate penalty and action clip (+-20) work on normalized actions, so
+# they then mean the same joint motion as on G1. SONIC's rule (0.25 * effort / stiffness) would give
+# Sprout 1.5-3.2x smaller scales than G1 (weaker motors), so the same joint motion would cost 2-10x more
+# action-rate penalty. Joints the map leaves at the default pose (neck, grippers) keep the rule.
+action_scale:
+  ".*_hip_(pitch|roll)_joint|.*_knee_joint": 0.3506614663788243                 # G1 hip pitch/roll, knee
+  ".*_hip_yaw_joint|waist_yaw_joint": 0.5475464652142303                         # G1 hip yaw, waist yaw
+  ".*_ankle_joint|.*_shoulder_(pitch|roll|yaw)_joint|.*_elbow_joint|.*_wrist_roll_joint": 0.43857731392336724
+  ".*_wrist_pitch_joint": 0.07450087032950714                                    # G1 wrist yaw
+vr_3points_bodies: [torso_link, left_gripper_lower_link, right_gripper_lower_link]
+foot_bodies: [left_foot_link, right_foot_link]

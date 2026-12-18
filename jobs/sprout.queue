@@ -1,0 +1,21 @@
+# Sprout transfer experiments (priority order). Run name, exp config, motion library, iterations, overrides.
+# Same runs and settings as jobs/h2.queue. Main comparison first: zero-shot B0 (a two-minute check of the
+# whole setup), M1 (hand map + LoRA r=16), full fine-tuning B1 (SONIC's fine-tuning learning rate) and
+# training from scratch B2.
+sprout_b0 sonic_p3_sprout $P3_DATA/motion_lib_sprout 0
+sprout_m1 sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000
+sprout_b1 sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 p3.actor.train=full p3.critic.train=full ++algo.config.actor_learning_rate=2e-5 ++algo.config.adaptive_lr_min=1e-5 ++algo.config.adaptive_lr_max=2e-4
+sprout_b2 sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 p3.sonic_weights=null p3.actor.train=full p3.critic.train=full ++algo.config.actor_learning_rate=2e-5 ++algo.config.adaptive_lr_min=1e-5 ++algo.config.adaptive_lr_max=2e-4
+# Adapter variants: learnable map initialised from the hand map (M3), random learnable adapter (M2).
+sprout_m3 sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 p3.map_mode=learn_map_init
+sprout_m2 sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 p3.map_mode=learn_random
+# Second seeds for the main comparison.
+sprout_m1_s1 sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 seed=1
+sprout_b1_s1 sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 seed=1 p3.actor.train=full p3.critic.train=full ++algo.config.actor_learning_rate=2e-5 ++algo.config.adaptive_lr_min=1e-5 ++algo.config.adaptive_lr_max=2e-4
+sprout_b2_s1 sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 seed=1 p3.sonic_weights=null p3.actor.train=full p3.critic.train=full ++algo.config.actor_learning_rate=2e-5 ++algo.config.adaptive_lr_min=1e-5 ++algo.config.adaptive_lr_max=2e-4
+# Controlled experiments repeated on Sprout (run on H2 first): where LoRA goes, then LoRA rank (alpha = 2r).
+sprout_m1_sa sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 'p3.actor.lora_targets=[{prefix:actor_module.decoders.g1_dyn,layers:hidden}]' p3.critic.train=frozen
+sprout_m1_sb sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 p3.critic.train=frozen
+sprout_m1_r4 sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 p3.lora_r=4 p3.lora_alpha=8
+sprout_m1_r32 sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 p3.lora_r=32 p3.lora_alpha=64
+sprout_m1_r8 sonic_p3_sprout $P3_DATA/motion_lib_sprout 2000 p3.lora_r=8 p3.lora_alpha=16

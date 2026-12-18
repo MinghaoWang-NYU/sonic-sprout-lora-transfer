@@ -1,0 +1,35 @@
+# G1 joint -> Sprout joint pairs for scripts/fit_joint_map.py (setup_robot.sh map stage).
+# Same names except the ankle and the wrist. Sprout has one ankle joint (pitch), no ankle roll and
+# no waist roll/pitch. With the arm in the calibration pose (forearm forward), Sprout's
+# wrist_pitch axis is parallel to G1's wrist_yaw axis (dot 0.98), and no Sprout wrist axis is
+# parallel to G1's wrist_pitch, so G1 wrist_yaw -> Sprout wrist_pitch and G1 wrist_pitch stays
+# unmapped. Unmapped G1 joints are null.
+left_hip_pitch_joint: left_hip_pitch_joint
+right_hip_pitch_joint: right_hip_pitch_joint
+waist_yaw_joint: waist_yaw_joint
+left_hip_roll_joint: left_hip_roll_joint
+right_hip_roll_joint: right_hip_roll_joint
+waist_roll_joint: null
+left_hip_yaw_joint: left_hip_yaw_joint
+right_hip_yaw_joint: right_hip_yaw_joint
+waist_pitch_joint: null
+left_knee_joint: left_knee_joint
+right_knee_joint: right_knee_joint
+left_shoulder_pitch_joint: left_shoulder_pitch_joint
+right_shoulder_pitch_joint: right_shoulder_pitch_joint
+left_ankle_pitch_joint: left_ankle_joint
+right_ankle_pitch_joint: right_ankle_joint
+left_shoulder_roll_joint: left_shoulder_roll_joint
+right_shoulder_roll_joint: right_shoulder_roll_joint
+left_ankle_roll_joint: null
+right_ankle_roll_joint: null
+left_shoulder_yaw_joint: left_shoulder_yaw_joint
+right_shoulder_yaw_joint: right_shoulder_yaw_joint
+left_elbow_joint: left_elbow_joint
+right_elbow_joint: right_elbow_joint
+left_wrist_roll_joint: left_wrist_roll_joint
+right_wrist_roll_joint: right_wrist_roll_joint
+left_wrist_pitch_joint: null
+right_wrist_pitch_joint: null
+left_wrist_yaw_joint: left_wrist_pitch_joint
+right_wrist_yaw_joint: right_wrist_pitch_joint

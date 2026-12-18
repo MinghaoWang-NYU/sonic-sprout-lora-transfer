@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 """Draft the G1 -> target joint map (configs/mapping/*.yaml) and check it two independent ways.
 
-1. Kinematics: put both MJCFs in their all-zero pose and compare each joint pair's rotation axis
-   in the world frame. Parallel axes give sign +1, anti-parallel -1; anything else means the
-   joints do not correspond.
+1. Kinematics: put G1 in its all-zero pose and the target in its calibration pose -- the pose
+   that matches G1's zero pose (= SOMA's zero pose), i.e. the retarget spec's zero_pose
+   (--target-pose; all zeros without it) -- and compare each joint pair's rotation axis in the
+   world frame. Parallel axes give sign +1, anti-parallel -1; anything else means the joints do
+   not correspond.
 2. Paired retargets (optional): the same human clips retargeted to both robots (same relative CSV
    paths). For each pair, fit q_target = sign * q_g1 + offset over all frames and report the
    correlation and residual. With --suggest, also list for every G1 joint the target joint whose
    angle correlates best, to find pairs for robots with different joint names.
 
 Pairs come from --pairs (a YAML {g1_joint: target_joint or null}) or, without it, from equal
-names. Offsets written to the YAML are 0 unless --offset fit (median of q_target - sign * q_g1
-over the paired frames).
+names. Offsets written to the YAML are the target's calibration angles (--offset pose, default;
+0 for joints the calibration pose leaves at zero), 0 (--offset zero), or the median of
+q_target - sign * q_g1 over the paired frames (--offset fit).
 
   python scripts/fit_joint_map.py --source-info configs/robots/g1_model_12_dex.json \
       --target-info configs/robots/h2.json --source-mjcf g1.xml --target-mjcf h2.xml \
-      [--source-csv dir --target-csv dir] [--pairs pairs.yaml] [--offset zero|fit] \
+      [--target-pose configs/retarget/h2.yaml] [--source-csv dir --target-csv dir] \
+      [--pairs pairs.yaml] [--offset pose|zero|fit] \
       [--suggest] --out configs/mapping/g1_to_h2.yaml
 """
 
@@ -30,7 +34,8 @@ import numpy as np
 import yaml
 
 
-def zero_pose_axes(mjcf: str) -> dict[str, np.ndarray]:
+def pose_axes(mjcf: str, pose: dict | None = None) -> dict[str, np.ndarray]:
+    """World-frame hinge axes with the root at the origin and the joints at `pose` (else 0)."""
     import xml.etree.ElementTree as ET
 
     import mujoco
@@ -46,6 +51,11 @@ def zero_pose_axes(mjcf: str) -> dict[str, np.ndarray]:
     data.qpos[:] = 0.0
     if model.njnt and model.jnt_type[0] == mujoco.mjtJoint.mjJNT_FREE:
         data.qpos[3] = 1.0  # identity root quaternion
+    for name, value in (pose or {}).items():
+        j = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
+        if j < 0:
+            raise KeyError(f"calibration pose: {name} is not a joint of {mjcf}")
+        data.qpos[model.jnt_qposadr[j]] = float(value)
     mujoco.mj_kinematics(model, data)
     axes = {}
     for j in range(model.njnt):
@@ -85,8 +95,10 @@ def main() -> None:
     ap.add_argument("--target-mjcf", required=True)
     ap.add_argument("--source-csv")
     ap.add_argument("--target-csv")
+    ap.add_argument("--target-pose", help="retarget spec whose zero_pose is the target's "
+                    "calibration pose (configs/retarget/<name>.yaml)")
     ap.add_argument("--pairs")
-    ap.add_argument("--offset", choices=["zero", "fit"], default="zero")
+    ap.add_argument("--offset", choices=["pose", "zero", "fit"], default="pose")
     ap.add_argument("--suggest", action="store_true")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -99,7 +111,10 @@ def main() -> None:
     else:
         pairs = {n: (n if n in tgt_names else None) for n in src_names}
 
-    ax_s, ax_t = zero_pose_axes(args.source_mjcf), zero_pose_axes(args.target_mjcf)
+    pose = {}
+    if args.target_pose:
+        pose = (yaml.safe_load(Path(args.target_pose).read_text()) or {}).get("zero_pose") or {}
+    ax_s, ax_t = pose_axes(args.source_mjcf), pose_axes(args.target_mjcf, pose)
     have_data = bool(args.source_csv and args.target_csv)
     if have_data:
         qs, qt = load_pairs_csv(args.source_csv, args.target_csv)
@@ -119,9 +134,9 @@ def main() -> None:
         dot = float(np.dot(ax_s[n], ax_t[t]))
         sign = 1 if dot > 0 else -1
         line = f"{n:28s} {t:28s} {dot:8.3f}"
-        offset = 0.0
+        offset = round(float(pose.get(t, 0.0)), 3) if args.offset == "pose" else 0.0
         if abs(abs(dot) - 1) > 0.05:
-            problems.append(f"{n} -> {t}: zero-pose axes are not parallel (dot {dot:.3f})")
+            problems.append(f"{n} -> {t}: calibration-pose axes are not parallel (dot {dot:.3f})")
         if have_data and n in qs and t in qt:
             x, y = qs[n], qt[t]
             c = float(np.corrcoef(x, y)[0, 1]) if x.std() > 1e-6 and y.std() > 1e-6 else 0.0
@@ -133,6 +148,9 @@ def main() -> None:
                 problems.append(f"{n} -> {t}: axis sign {sign} but data sign {fsign} (corr {c:.2f})")
             if args.offset == "fit":
                 offset = round(off, 3)
+            elif args.offset == "pose" and abs(off - offset) > 0.25:
+                problems.append(f"{n} -> {t}: calibration offset {offset:.3f} but data offset "
+                                f"{off:.3f}")
         print(line)
         joints[n] = {"target": t, "sign": sign, "offset": offset}
 
@@ -149,8 +167,9 @@ def main() -> None:
     out = {
         "source": src_info["robot"],
         "target": tgt_info["robot"],
-        "note": (f"drafted by scripts/fit_joint_map.py: sign from the zero-pose joint axes, offset "
-                 f"{args.offset}; target joints without a G1 joint: {unmapped_t}"),
+        "note": (f"drafted by scripts/fit_joint_map.py: sign from the joint axes with the target in "
+                 f"its calibration pose {pose or '(all zero)'}, offset {args.offset}; target joints "
+                 f"without a G1 joint: {unmapped_t}"),
         "joints": joints,
     }
     Path(args.out).write_text(yaml.safe_dump(out, sort_keys=False))

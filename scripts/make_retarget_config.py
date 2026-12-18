@@ -17,8 +17,9 @@ Spec (YAML):
   vendor: fauna                 # folder level only
   urdf: /abs/path/robot.urdf    # omit to reuse an already registered description
   mesh_dirs: [/abs/path/meshes] # extra folders searched for mesh files (besides the URDF's folder)
-  zero_pose: {joint: radians}   # match SOMA's zero pose: legs straight, arms down, elbows bent
-                                # ~90 deg with forearms forward; unlisted joints stay at 0
+  zero_pose: {joint: radians}   # URDF joint (or child link) names; match SOMA's zero pose: legs
+                                # straight, arms down, elbows bent ~90 deg with forearms forward;
+                                # unlisted joints stay at 0
   mapping: {Hips: pelvis, ...}  # SOMA joint -> robot body link; unlisted SOMA joints unmapped
   weights: {LeftFoot: [30, 2]}  # optional [t_weight, r_weight] per SOMA joint
   template: unitree_g1          # optional: start weights, IK parameters and smooth-filter masks
@@ -104,6 +105,18 @@ def template_settings(registry, template: str, mapping: dict) -> tuple[dict, dic
     return weights, params, masks
 
 
+def urdf_joint_children(retargeter: pathlib.Path, spec: dict) -> dict:
+    """{URDF joint name: child link name} for the robot's registered description."""
+    import xml.etree.ElementTree as ET
+    desc = retargeter / "assets" / "robotics" / spec["vendor"] / spec["name"] / "desc"
+    urdfs = sorted(desc.glob("*.urdf"))
+    if not urdfs:
+        return {}
+    root = ET.parse(urdfs[0]).getroot()
+    return {j.get("name"): j.find("child").get("link") for j in root.iter("joint")
+            if j.find("child") is not None}
+
+
 def main() -> None:
     spec = yaml.safe_load(pathlib.Path(sys.argv[1]).read_text())
     retargeter = pathlib.Path(spec.get("retargeter", "/local_data/mw5945/project3/ext/soma-retargeter"))
@@ -125,12 +138,16 @@ def main() -> None:
     if app.current_robot != spec["name"]:
         raise RuntimeError(f"could not load {spec['name']}")
 
-    # zero pose
+    # zero pose: the configurator names each degree of freedom after its child link, so a URDF
+    # joint name is translated to its child link first
     q = app.default_joint_q.copy()
     index = {name: q_idx for name, q_idx, _, _ in app.dof_joints}
+    child = urdf_joint_children(retargeter, spec)
     for joint, value in (spec.get("zero_pose") or {}).items():
+        joint = joint if joint in index else child.get(joint, joint)
         if joint not in index:
-            raise KeyError(f"zero_pose: {joint} is not a revolute joint of {spec['name']}")
+            raise KeyError(f"zero_pose: {joint} is not a revolute joint of {spec['name']} "
+                           f"(joints: {sorted(index)})")
         q[index[joint]] = float(value)
     app.current_joint_q = q
     app._sync_robot_fk()

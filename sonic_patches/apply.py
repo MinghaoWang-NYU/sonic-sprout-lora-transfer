@@ -85,6 +85,24 @@ def patch_scripts(sonic: Path) -> list[str]:
                      "        from p3.sonic_hooks import record_rollouts\n"
                      "        record_rollouts(env, config.p3_record_dir)\n\n", "record-rollouts"):
         done.append("eval_agent_trl.py: record-rollouts")
+    cb = sonic / "gear_sonic" / "trl" / "callbacks" / "im_eval_callback.py"
+    g1_bodies = ["pelvis", "left_hip_roll_link", "left_knee_link", "left_ankle_roll_link",
+                 "right_hip_roll_link", "right_knee_link", "right_ankle_roll_link", "torso_link",
+                 "left_shoulder_roll_link", "left_elbow_link", "left_wrist_yaw_link",
+                 "right_shoulder_roll_link", "right_elbow_link", "right_wrist_yaw_link"]
+    if insert_before(cb, "                # Get indices for subsets",
+                     "                # [p3] eval-body-names: the subsets above use G1 body names; robots set up\n"
+                     "                # by scripts/make_exp_config.py list the same bodies in G1's order\n"
+                     f"                _p3_g1_bodies = {g1_bodies!r}\n"
+                     "                if list(body_names) != _p3_g1_bodies and len(body_names) == len(_p3_g1_bodies):\n"
+                     "                    _p3_name = dict(zip(_p3_g1_bodies, body_names))\n"
+                     "                    legs_subset_names = [_p3_name[n] for n in legs_subset_names]\n"
+                     "                    vr_3points_subset_names = [_p3_name[n] for n in vr_3points_subset_names]\n"
+                     "                    other_upper_bodies_subset_names = [\n"
+                     "                        _p3_name[n] for n in other_upper_bodies_subset_names]\n"
+                     "                    foot_subset_names = [_p3_name[n] for n in foot_subset_names]\n",
+                     "eval-body-names"):
+        done.append("im_eval_callback.py: eval-body-names")
     return done
 
 

@@ -8,8 +8,8 @@ Fauna Sprout, by keeping all pretrained weights frozen, mapping Sprout's joints 
 slots the network expects, and training only small LoRA updates with SONIC's own PPO pipeline and
 reward (unchanged, apart from Sprout's link names).
 
-> Status: work in progress. Environment, adapter, LoRA and data pipeline are in place and tested;
-> Sprout integration starts once the lab's Sprout simulation model is available. See [TODO.md](TODO.md).
+> Status: work in progress. The whole experiment set has run on Unitree H2 as a dry run; Sprout
+> (model from Fauna's open-source fauna-lab) is integrated and its runs are queued. See [TODO.md](TODO.md).
 
 ## Method
 
@@ -43,7 +43,7 @@ Methods compared:
 | M2 | learned I/O maps + LoRA | random init, learned | loaded, frozen | maps + LoRA |
 | M3 | map-initialised learned I/O maps + LoRA | from the YAML, learned | loaded, frozen | maps + LoRA |
 
-Controlled experiments: LoRA rank r ∈ {4, 8, 16, 32} (α = 32), and LoRA placement
+Controlled experiments: LoRA rank r ∈ {4, 8, 16, 32} (α = 2r), and LoRA placement
 (S-a: decoder hidden layers; S-b: all decoder layers; S-c = M1: all decoder layers + critic).
 
 Parameter counts (G1 encoder + decoders + action std; teleop/SMPL encoders inactive; r = 16):
@@ -62,6 +62,7 @@ sonic_patches/      idempotent edits to the SONIC checkout, experiment configs, 
 configs/robots/     joint order, default pose and action scale of each robot (JSON)
 configs/mapping/    joint maps G1 -> robot (YAML)
 configs/retarget/   SOMA Retargeter robot specs for scripts/make_retarget_config.py
+jobs/               experiment queues (one line per run) for scripts/worker.sh
 scripts/            data, retargeting, robot setup, training/evaluation drivers, result parsing
 install/            Maxwell setup (setup_maxwell.sh), environment (env.sh), version constraints
 tests/              CPU tests, including an end-to-end check against the released SONIC weights
@@ -110,9 +111,9 @@ Every step below was checked on G1 and H2 against what SONIC and SOMA Retargeter
 | Step | Command | Check |
 | --- | --- | --- |
 | MJCF from a URDF (if only a URDF is available) | `python scripts/urdf_to_mjcf.py robot.urdf robot.xml` | H2: same bodies, joints, axes and zero-pose body positions as SONIC's h2.xml |
-| SONIC robot module + assets | `python scripts/make_robot_module.py configs/robots/<robot>_module.yaml` then `python sonic_patches/apply.py --sonic $SONIC` | Isaac Lab / MuJoCo orders and index arrays equal SONIC's G1 and H2 modules (`--check`) |
+| SONIC robot module + assets | `python scripts/make_robot_module.py configs/robots/<robot>_module.yaml` then `python sonic_patches/apply.py --sonic $SONIC` | Isaac Lab / MuJoCo orders and index arrays equal SONIC's G1 and H2 modules (`--check`); every run checks the order against the simulation at start-up |
 | Robot info for the adapter | `python scripts/export_robot_info.py ... --out configs/robots/<robot>.json` | action scales equal SONIC's |
-| Joint map | `python scripts/fit_joint_map.py ... --out configs/mapping/g1_to_<robot>.yaml` | zero-pose joint axes + paired retargets (sign, offset, correlation) |
+| Joint map | `python scripts/fit_joint_map.py ... --out configs/mapping/g1_to_<robot>.yaml` | joint axes in the calibration pose + paired retargets (sign, offset, correlation) |
 | Retargeting setup | `uv --project $P3/ext/soma-retargeter run --with pyyaml python scripts/make_retarget_config.py configs/retarget/<robot>.yaml` | rebuilds the shipped H2 calibration exactly |
 | Retarget the clips | `bash scripts/retarget_bvh.sh <target> $P3_DATA/lists/bvh_members_all.txt $P3_DATA/retarget/<target> 32 [robot dir]` | G1 output vs BONES-SEED G1 CSVs: ~0.4 cm root, ~3.5 deg joints |
 | Motion library | `bash scripts/prepare_robot_data.sh $P3_DATA/retarget/<target> <robot MJCF> $P3_DATA/motion_lib_<robot>` | converter equals SONIC's G1 converter on 240 clips |
@@ -121,8 +122,8 @@ Every step below was checked on G1 and H2 against what SONIC and SOMA Retargeter
 
 `scripts/setup_robot.sh <name> mjcf module info retarget map data config smoke b0` runs these steps in order
 from `configs/robots/<name>_module.yaml`, `configs/robots/<name>_bodies.yaml` and `configs/retarget/<name>.yaml`
-(H2 rebuilt this way as robot type `h2p3`). Experiments are lines of a queue file (`jobs/h2.queue`) run by
-`scripts/worker.sh`, one worker per GPU:
+(H2 rebuilt this way as robot type `h2p3`). Experiments are lines of a queue file (`jobs/h2.queue`,
+`jobs/sprout.queue`) run by `scripts/worker.sh`, one worker per GPU:
 
 ```bash
 tmux new-session -d -s p3w4 "export CUDA_VISIBLE_DEVICES=4; bash scripts/worker.sh jobs/h2.queue 2>&1 | tee -a logs/worker_gpu4.log"
@@ -144,6 +145,28 @@ logs stop changing for 20 minutes is flagged. `logs/status.md` has one row per r
 the events.
 `sonic_patches/apply.py` replaces files atomically and leaves identical ones alone, so a robot can be
 set up while other GPUs train.
+
+Sprout: `bash scripts/get_sprout.sh` downloads the model from fauna-lab into `robots_private/sprout/`,
+re-roots its URDF at the pelvis with `scripts/reroot_urdf.py` (the shipped tree hangs the pelvis below
+the torso; SONIC's anchor body is the pelvis, so the waist yaw angle changes sign) and gives each gripper
+link one collision shape instead of 12-13 (`scripts/simplify_collisions.py`; 88 shapes become 42, the
+grippers never grasp here). Then `scripts/setup_robot.sh sprout mjcf module info retarget map data config
+smoke` with `configs/robots/sprout_module.yaml` (armature, torque and velocity limits from fauna-lab's
+motor parameters, fauna-lab's standing pose, and the PD gains of Fauna's own RL training, 32.5 N m/rad and
+1.0 N m s/rad for every joint), `configs/robots/sprout_bodies.yaml` and `configs/retarget/sprout.yaml`.
+SONIC's gain rule (10 Hz natural frequency, damping ratio 2) gives Sprout 97-153 N m/rad from its large
+armatures: the zero-shot policy then fell within 0.1 s (3% of a clip on average) and M1's episodes did
+not lengthen in 55 iterations; with Fauna's gains, B0 lasts 28% of a clip and M1 learns at once. Sprout's zero
+pose is a T-pose, so the retargeting calibration pose (the pose matching G1's zero pose) rolls the arms
+down: shoulder roll ∓1.75, shoulder yaw −0.2, elbow ∓1.70 rad, found by forward kinematics. The same
+pose gives the joint map's offsets, and `fit_joint_map.py --target-pose` compares the joint axes in it.
+`configs/mapping/pairs_sprout.yaml` pairs the joints whose names differ (G1 ankle pitch → Sprout ankle,
+G1 wrist yaw → Sprout wrist pitch, whose axes are parallel in that pose); the reviewed map is
+`configs/mapping/g1_to_sprout.yaml`. Every Sprout joint the map drives takes its G1 joint's action scale
+(`action_scale` in the module spec), so one normalized action is the same joint angle on both robots and
+SONIC's action-rate penalty and ±20 action clip, which act on normalized actions, keep their meaning.
+SONIC's rule (0.25 × torque limit / stiffness) would give Sprout 1.5–3.2× smaller scales than G1, so the
+same joint motion would cost 2–10× more action-rate penalty.
 
 Results are read with `scripts/summarize_eval.py` (tracking metrics) and `scripts/parse_train_log.py`
 (learning curves); `scripts/collect_results.sh <robot>` refreshes a robot's curves, evaluation table
@@ -175,5 +198,9 @@ random G1 observations, and checks that the adapted actor and critic reproduce S
   Not redistributed here; `install/setup_maxwell.sh` downloads them.
 * BONES-SEED (Bones Studio): BONES-SEED License. Not redistributed.
 * Isaac Lab (BSD-3), Isaac Sim (NVIDIA license).
-* The Fauna Sprout simulation model comes from the AI4CE lab and is not included in this repository.
+* Fauna Sprout robot model (URDF, MJCF, USD, meshes) from Fauna Robotics' open-source
+  [fauna-lab](https://github.com/Fauna-Robotics/fauna-lab) (commit 6311241): "Sprout robot model,
+  Copyright Amazon.com, Inc. or its affiliates", licensed under CC BY 4.0 (fauna-lab's code: Apache-2.0).
+  Not copied into this repository; `scripts/get_sprout.sh` downloads it. `configs/robots/sprout_module.yaml`
+  takes Sprout's motor parameters and standing pose from fauna-lab.
 * Large language model use: Claude (Anthropic) assisted with code and documentation.

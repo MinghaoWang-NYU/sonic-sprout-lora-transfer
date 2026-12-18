@@ -50,19 +50,66 @@ Deadline: report + repository, 2026-12-22 23:59 ET. Plan and rationale: the Clau
       Fixed on the way: `scripts/urdf_to_mjcf.py` now writes every hinge axis and folds MuJoCo's `<frame>`
       elements (fused fixed links) into their bodies; SONIC's motion library needs both. B0 and M1 run from the queue.
 
-## C. Sprout (model files expected from the lab on 12-18)
-- [ ] URDF + meshes, MJCF (same joint names as the URDF; hinge axes must be +x/+y/+z unit axes for SONIC's
-      motion library, else patch `Humanoid_Batch`), motor parameters (armature, effort, velocity), standing pose.
-- [ ] `sonic_patches/robots/sprout.py` + assets; `python sonic_patches/apply.py` registers it.
-- [ ] `configs/robots/sprout.json` (`scripts/export_robot_info.py`); `configs/mapping/g1_to_sprout.yaml`
-      (`scripts/fit_joint_map.py`).
-- [ ] Retargeting: `configs/retarget/sprout.yaml` (zero pose, SOMA-joint -> link mapping, scale) ->
-      `scripts/make_retarget_config.py` -> `scripts/retarget_bvh.sh fauna_sprout ...` -> `scripts/prepare_robot_data.sh`.
-- [ ] Experiment config `sonic_p3_sprout` (copy of `sonic_p3_h2`: robot type, MJCF, body names).
-- [ ] num_envs=1 / 16 start-up; B0 (`scripts/run_transfer.sh ... 0`).
+## C. Sprout (Fauna Robotics, 27 DOF; model from the open-source fauna-lab, integrated 12-18)
+- [x] Model: fauna-lab commit 6311241 `assets/robots/sprout` (URDF, MJCF, USD, meshes via Git LFS; CC BY 4.0),
+      fetched by `scripts/get_sprout.sh` into `robots_private/sprout/` (not in Git). Motor parameters (armature,
+      torque and velocity limits per motor size) from fauna-lab's `packages/sprout-motor-params`; standing pose
+      from fauna-lab's training config. The lab's own model was not needed.
+- [x] URDF re-rooted at the pelvis (`scripts/reroot_urdf.py`; the shipped tree is rooted at the torso): link
+      poses unchanged (3e-16 over random poses); the waist yaw angle changes sign (real robot: command -q).
+- [x] MJCF from the URDF (`setup_robot.sh sprout mjcf`): 28 bodies, 27 hinges with unit axes, 25.0 kg; pelvis
+      0.643 m above the ground in the standing pose. Robot module (`configs/robots/sprout_module.yaml`) and robot
+      info `configs/robots/sprout.json`.
+- [x] PD gains: Fauna's own RL gains (fauna-lab `envs/configs/robots.py`: 32.5 N m/rad, 1.0 N m s/rad for every
+      motor group), set in the module spec (new `stiffness` / `damping` options of `make_robot_module.py`).
+      SONIC's rule (10 Hz natural frequency, damping ratio 2) gave 97-153 N m/rad from Sprout's large
+      armatures, so SONIC's exploration noise (about 0.14 rad on the targets) asked the 30 N m knee for 70% of
+      its torque (G1: 10%). With those gains B0 fell within 0.1 s (3.0% of a clip) and M1's episodes stayed at
+      about 7 steps over 55 iterations (H2: 13 -> 34 in 100); with Fauna's gains B0 lasts 28% of a clip and M1
+      reached 71 steps by iteration 52.
+- [x] Collision shapes: each gripper link keeps one convex shape (its visual mesh) instead of 12-13 grasping
+      pieces (`scripts/simplify_collisions.py`, run by `get_sprout.sh`; 88 shapes -> 42). With both changes a
+      training iteration takes 3.4-3.6 s instead of 6.5-7 s (H2: 3.0 s); the two were made together, so the
+      speed-up is not split between them.
+- [x] Retargeting calibration `configs/retarget/sprout.yaml`: Sprout's zero pose is a T-pose, so the calibration
+      pose rolls the arms down (shoulder roll -/+1.75, shoulder yaw -0.2, elbow -/+1.70 rad, by forward
+      kinematics). `make_retarget_config.py` now accepts URDF joint names in the zero pose (the configurator
+      names joints after their child links). 8 check clips side by side with G1 look right; the retargeted
+      feet are 0.7-1.5 cm below the ground (H2: about 3 cm above); not corrected, as SONIC loads motions
+      without height fixing.
+- [x] Joint map `configs/mapping/g1_to_sprout.yaml` (pairs `configs/mapping/pairs_sprout.yaml`):
+      `fit_joint_map.py --target-pose` now compares the joint axes with Sprout in the calibration pose; every
+      sign agrees with the paired retargets, offsets are the calibration angles. G1 ankle pitch -> Sprout ankle,
+      G1 wrist yaw -> Sprout wrist pitch (parallel axes, dot 0.98); G1 waist roll/pitch, ankle roll and wrist
+      pitch unmapped; Sprout's neck and grippers stay at the default pose. Hip pitch axes differ by 25 deg.
+- [x] Action scales: every Sprout joint the map drives takes its G1 joint's scale (`action_scale` in
+      `configs/robots/sprout_module.yaml`, new option of `make_robot_module.py`), so the map is +-1 per joint
+      and SONIC's action-rate penalty and +-20 action clip, which act on normalized actions, mean the same
+      joint motion as on G1. SONIC's rule (0.25 x torque limit / stiffness) would give Sprout 1.5-3.2x smaller
+      scales than G1 with Fauna's gains (6-10x with the 10 Hz gains), i.e. 2-10x more penalty for the same
+      motion. Neck and grippers keep the rule.
+- [x] Experiment config `sonic_p3_sprout` (`make_exp_config.py`).
+- [x] All 2,400 clips retargeted (28 min), motion library (1920 / 240 / 240 clips, all kept), smoke test.
+- [x] B0 (zero-shot, test clips): 2.5% success, 27.6% progress, MPJPE-L 53.2 mm, MPJPE-G 193 mm
+      (H2: 0%, 8.9%, 41.4 mm).
+- Incident 12-18 13:40-13:49: the first B0 / M1 / B1 attempts ran with scrambled joints. `make_robot_module.py`
+  ordered each link's children as in the URDF file; Isaac Lab sorts them by name. Both agree for G1 and H2,
+  not for Sprout's re-rooted URDF (waist before hips, neck before shoulders), so the robot module's index
+  arrays and `configs/robots/sprout.json` had another joint order than the simulation (B0 fell within 0.1 s,
+  MPJPE-L 167 mm; found from a recorded rollout whose reference had the right hip yaw at -1.3 rad).
+  Fixed: children sorted by name (G1 and H2 still equal SONIC's modules), and `p3/sonic_hooks.py` now
+  checks the module's joint and body order against the simulation at start-up of every run. The runs
+  were stopped after about 8 minutes and restarted; the restarted M1 was stopped again at 14:02 for the
+  gain change above.
+- SONIC's evaluation callback names G1 bodies for its per-part metrics (legs, hands, feet), so the first B0
+  evaluation crashed on Sprout; `sonic_patches/apply.py` (eval-body-names) translates them by position
+  (robots set up by `make_exp_config.py` list the same 14 bodies in G1's order).
+- [ ] Runs: `jobs/sprout.queue` (B0, M1, B1, B2, M3, M2, second seeds of M1/B1/B2, S-a, S-b, ranks 4/32/8),
+      started 12-18 14:04 on GPU 6 (about 1.9 hours per 2,000-iteration run).
 
 ## D. Training runs (`scripts/run_transfer.sh`, ~3 s / iteration at 4096 envs on one GPU)
-- [ ] Sprout: B1, B2, M1 (x2 seeds); rank 4/8/32; scope S-a/S-b; M3, M2.
+- [ ] Sprout: `jobs/sprout.queue`; on 12-18 GPUs 0-5 and 7 run other users' jobs, so one worker runs on GPU 6
+      and `scripts/autoscale.sh` (session p3scale) adds any GPU that stays idle for 15 minutes.
 
 ## E. Analysis and delivery
 - [ ] Results table, learning curves, rank sweep, scope/interface comparison, failure analysis (figures in English).

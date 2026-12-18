@@ -1,0 +1,35 @@
+# SOMA Retargeter setup for Fauna Sprout, made like h2p3's: SOMA joints mapped by the usual pattern,
+# scale from the bounding box, IK weights, IK parameters and smooth-filter masks from the G1 setup.
+name: fauna_sprout_p3
+vendor: p3
+urdf: /local_data/mw5945/project3/robots_private/sprout/sprout.urdf
+# SOMA's zero pose (as G1's): legs straight, upper arms down, forearms forward. Sprout's all-zero pose
+# has the arms out to the sides; these angles (forward kinematics search) put them down and forward.
+zero_pose: {left_shoulder_roll_joint: -1.75, right_shoulder_roll_joint: 1.75,
+            left_shoulder_yaw_joint: -0.2, right_shoulder_yaw_joint: -0.2,
+            left_elbow_joint: -1.70, right_elbow_joint: 1.70}
+mapping:
+  Hips: pelvis_link
+  Chest: torso_link
+  Head: head_link
+  LeftArm: left_humerus_upper_link
+  LeftForeArm: left_radius_link
+  LeftHand: left_gripper_lower_link
+  RightArm: right_humerus_upper_link
+  RightForeArm: right_radius_link
+  RightHand: right_gripper_lower_link
+  LeftLeg: left_femur_upper_link
+  LeftShin: left_tibia_link
+  LeftFoot: left_foot_link
+  RightLeg: right_femur_upper_link
+  RightShin: right_tibia_link
+  RightFoot: right_foot_link
+template: unitree_g1
+smooth_filter:                    # G1's masks on the corresponding Sprout shoulder links
+  left_shoulder_link: [0.195, 1.02, 1.02]
+  left_humerus_upper_link: [1.0, 1.02, 1.02]
+  left_humerus_lower_link: [0.3, 1.02, 1.02]
+  right_shoulder_link: [0.195, 1.02, 1.02]
+  right_humerus_upper_link: [1.0, 1.02, 1.02]
+  right_humerus_lower_link: [0.3, 1.02, 1.02]
+scale: bbox

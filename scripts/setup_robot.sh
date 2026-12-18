@@ -7,7 +7,10 @@
 #   info      configs/robots/<name>.json: joint order, default pose, action scales (export_robot_info.py)
 #   retarget  SOMA Retargeter setup (make_retarget_config.py), 8 check clips + side-by-side video with
 #             BONES-SEED G1, then all locomotion clips
-#   map       configs/mapping/g1_to_<name>.yaml from zero-pose joint axes + the paired check clips
+#   map       configs/mapping/g1_to_<name>.yaml from the joint axes in the calibration pose (the
+#             retarget spec's zero_pose) + the paired check clips
+#             (pairs from configs/mapping/pairs_<name>.yaml if present; once the map exists, the
+#             draft goes to g1_to_<name>.draft.yaml)
 #   data      motion library from the retargeted CSVs (prepare_robot_data.sh)
 #   config    experiment config sonic_p3_<name> (make_exp_config.py), copied into SONIC
 #   smoke     16 environments, 3 training iterations; on success marks the config ready for workers
@@ -67,11 +70,14 @@ for stage in "$@"; do
   map)
     target=$(yget "$RT" name)
     log "joint map"
+    pairs=(); [ -f "$R/configs/mapping/pairs_$name.yaml" ] && pairs=(--pairs "$R/configs/mapping/pairs_$name.yaml")
+    out="$R/configs/mapping/g1_to_$name.yaml"
+    [ -f "$out" ] && out="${out%.yaml}.draft.yaml"   # never overwrite a reviewed map
     python "$R/scripts/fit_joint_map.py" --source-info "$R/configs/robots/g1_model_12_dex.json" \
       --target-info "$R/configs/robots/$name.json" --source-mjcf "$A/mjcf/g1_29dof_rev_1_0.xml" \
       --target-mjcf "$A/mjcf/$name.xml" --source-csv "$P3_DATA/tmp_check/retarget_g1" \
-      --target-csv "$P3_DATA/tmp_check/retarget_$target" --suggest \
-      --out "$R/configs/mapping/g1_to_$name.yaml" ;;
+      --target-csv "$P3_DATA/tmp_check/retarget_$target" --target-pose "$RT" "${pairs[@]}" \
+      --suggest --out "$out" ;;
   data)
     target=$(yget "$RT" name)
     log "motion library"

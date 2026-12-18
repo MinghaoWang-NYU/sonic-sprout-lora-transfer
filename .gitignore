@@ -11,7 +11,8 @@ runs/
 *.csv.gz
 results/raw/
 
-# robot model files we may not redistribute (lab-provided Sprout model)
+# robot model files: Sprout's comes from fauna-lab (scripts/get_sprout.sh), the copies for SONIC are made by
+# scripts/make_robot_module.py
 sonic_patches/assets/
 robots_private/
 
@@ -30,3 +31,4 @@ Thumbs.db
 
 # rendered videos (large; copied to the laptop, not committed)
 *.mp4
+configs/mapping/*.draft.yaml
