@@ -31,13 +31,18 @@ Deadline: report + repository, 2026-12-22 23:59 ET. Plan and rationale: the Clau
 - [x] `configs/robots/h2.json`, experiment config `sonic_p3_h2`; adapter training on H2 runs (~3.0 s / iteration
       at 4096 environments). Fixed: the adapted actor must report the target's action count (`num_actions`).
 - [x] Retargeted the 2,400 locomotion clips to H2 (22.6 min), built `motion_lib_h2`; B0: 0% success, 9% progress.
-- [ ] Full experiment set on H2 (decided 12-18: run H2 completely, as a second target robot):
-      `jobs/h2.queue`, run in parallel since 12-18 02:30 by `scripts/worker.sh` on GPUs 4, 6 and 7 (GPU 7 after M1):
-      B1, h2p3 M1, h2p3 B0, B2, M3, M2, ranks 4/32, scopes S-a/S-b, second seeds (M1, B1), rank 8, B2 seed 1.
+- [x] Full experiment set on H2 (decided 12-18), all 15 runs trained and evaluated by 12-18 11:16
+      (`jobs/h2.queue`, workers on GPUs 0, 1, 4, 5, 6, 7; `scripts/monitor.py`, `scripts/autoscale.sh`).
+      Test clips, last checkpoint (2,000 iterations), success % / MPJPE-L mm (`results/eval_h2.csv`):
+      B0 0.0 / 41.4; M1 97.5 / 27.4 (seed 1: 98.3 / 29.2); B1 98.3 / 27.3 (seed 1: 96.7 / 29.0);
+      B2 33.3 / 48.8 (seed 1: 30.4 / 49.7); M3 99.2 / 30.5; M2 6.2 / 44.3; rank 4 97.1 / 29.7, rank 8 98.3 / 29.3,
+      rank 32 97.9 / 27.1; S-a 60.8 / 60.1, S-b (critic frozen) 55.8 / 58.6; h2p3 B0 0.0 / 40.7, h2p3 M1 97.9 / 27.4.
       Every checkpoint is evaluated with seed 0 whatever seed the run trained with.
-      Watched since 12-18 02:55 by `scripts/monitor.py` (tmux p3mon): results refreshed as each run ends,
-      crashed runs re-queued once, status in `logs/status.md`; `scripts/autoscale.sh` (tmux p3scale) adds
-      workers on GPUs idle for 15 min (at most 5 workers).
+      Incident: evaluations of every run with p3 overrides failed (the overrides were passed to the evaluation
+      script, whose base_eval config has no p3 section; it reads them from the run folder's config.yaml). Fixed
+      in run_transfer.sh 12-18 10:47 and re-evaluated. Workers started before 02:55 ignored the evaluation-only
+      retry and retrained h2_b1, h2_m2, h2_m1_r4, h2_m1_sb, h2_m1_r8 with the same seed (about 8.5 GPU hours);
+      the second training is the one evaluated, the first ones are kept unevaluated.
 - [x] Self-made pipeline on H2 (robot type `h2p3`, `scripts/setup_robot.sh h2p3 ...`): MJCF from the URDF, robot module,
       robot info, own SOMA Retargeter calibration (bounding-box scale 1.018, G1 IK weights), 8 check clips + videos;
       vs the shipped H2 calibration: root 0.3 cm, joints 2-2.5 deg apart.

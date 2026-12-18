@@ -30,22 +30,28 @@ rundir=$(ls -td "$P3_DATA"/runs/*/manager/universal_token/all_modes/"${exp}_${ru
 [ -n "$rundir" ] || { echo "[p3] $run: no run directory" | tee -a "$log"; exit 1; }
 echo "[p3] $(date '+%F %T') $run: trained -> $rundir" | tee -a "$log"
 
-# evaluation always uses seed 0 (start-up randomisation of mass, friction, COM is seeded), whatever
-# seed the run trained with, so every checkpoint meets the same evaluation conditions
-eval_args=()
-for a in "$@"; do [[ "$a" == seed=* || "$a" == ++seed=* || "$a" == +seed=* ]] || eval_args+=("$a"); done
-eval_args+=("++seed=${EVAL_SEED:-0}")
+# The evaluation script rebuilds the policy from the run folder's config.yaml, which already holds
+# the training overrides (passing them again fails: base_eval has no p3 section). It always uses
+# seed 0 (start-up randomisation of mass, friction, COM is seeded), whatever seed the run trained
+# with, so every checkpoint meets the same evaluation conditions.
+eval_args=("++seed=${EVAL_SEED:-0}")
+evaluate() {  # <checkpoint> <split> <step>; a failed evaluation is logged with its first error line
+  local out="$EV/${run}_s$3/$2"
+  bash "$P3/scripts/eval.sh" "$1" "$ml/$2" "$out" "${eval_args[@]}" > /dev/null 2>&1
+  [ -f "$out/metrics_eval.json" ] || echo "[p3] $(date '+%F %T') $run: evaluation of step $3 on $2 failed:" \
+    "$(grep -a -m1 -E 'Error|Could not|Traceback|Exception' "$out/eval.log" 2>/dev/null)" | tee -a "$log"
+}
 steps=${EVAL_STEPS:-$(for s in 250 500 1000 1500 2000 3000 4000; do [ "$s" -le "$iters" ] && echo $s; done)}
 [ "$iters" -eq 0 ] && steps=0
 last=""
 for s in $steps; do
   ck=$(printf "%s/model_step_%06d.pt" "$rundir" "$s")
   [ -f "$ck" ] || { echo "[p3] $run: missing $ck" | tee -a "$log"; continue; }
-  bash "$P3/scripts/eval.sh" "$ck" "$ml/loco_val" "$EV/${run}_s${s}/loco_val" "${eval_args[@]}" > /dev/null 2>&1
+  evaluate "$ck" loco_val "$s"
   last=$ck; lasts=$s
 done
-if [ -n "$last" ]; then
-  bash "$P3/scripts/eval.sh" "$last" "$ml/loco_test" "$EV/${run}_s${lasts}/loco_test" "${eval_args[@]}" > /dev/null 2>&1
-fi
-python "$P3/scripts/summarize_eval.py" "$EV"/${run}_s*/*/metrics_eval.json | tee -a "$log"
+[ -n "$last" ] && evaluate "$last" loco_test "$lasts"
+files=()
+for d in "$EV/${run}"_s*; do [[ "$(basename "$d")" =~ ^${run}_s[0-9]+$ ]] && files+=("$d"/*/metrics_eval.json); done
+python "$P3/scripts/summarize_eval.py" "${files[@]}" | tee -a "$log"
 echo "[p3] $(date '+%F %T') $run: done" | tee -a "$log"

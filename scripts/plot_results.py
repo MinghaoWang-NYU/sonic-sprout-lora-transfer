@@ -123,8 +123,10 @@ def checkpoint_figure(robot, runs, eval_csv, out):
     drawn = []
     b0 = [r for r in rows if r["model"].endswith("_b0_s0") and r["motions"] == "loco_val"]
     for run in runs:
-        pts = sorted((int(r["model"].rsplit("_s", 1)[1]), float(r["success"]), float(r["mpjpe_l"]))
-                     for r in rows if r["model"].startswith(run + "_s") and r["motions"] == "loco_val")
+        # model = <run>_s<step>; match the run exactly (h2_m1 must not take h2_m1_s1 or h2_m1_sa)
+        pts = sorted((int(r["model"].rpartition("_s")[2]), float(r["success"]), float(r["mpjpe_l"]))
+                     for r in rows if r["model"].rpartition("_s")[0] == run
+                     and r["model"].rpartition("_s")[2].isdigit() and r["motions"] == "loco_val")
         if not pts:
             continue
         name, color = METHODS.get(method_of(run), (run, "#888888"))

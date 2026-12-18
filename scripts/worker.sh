@@ -31,10 +31,12 @@ while true; do
     if mkdir "$P3_DATA/jobs/$name.claimed" 2>/dev/null; then job=$name; break; fi
   done < "$queue"
   if [ -z "$job" ]; then
-    # stop only when every job is taken; otherwise wait for data/configs still being made
-    left=$(grep -vE '^\s*(#|$)' "$queue" | awk '{print $1}' | while read -r n; do
-             [ -e "$P3_DATA/jobs/$n.claimed" ] || echo "$n"; done | wc -l)
-    if [ "$left" -eq 0 ]; then echo "[worker] $(date '+%F %T') queue empty, stopping"; break; fi
+    # stop only when every job has finished: until then a job may still be re-queued (by
+    # scripts/monitor.py after a crash) or become ready (data/configs still being made)
+    open=$(grep -vE '^\s*(#|$)' "$queue" | awk '{print $1}' | while read -r n; do
+             c="$P3_DATA/jobs/$n.claimed"
+             [ -e "$c" ] && grep -q "^end=" "$c/info" 2>/dev/null || echo "$n"; done | wc -l)
+    if [ "$open" -eq 0 ]; then echo "[worker $wid] $(date '+%F %T') every job has finished, stopping"; break; fi
     sleep 120; continue
   fi
   echo "worker=$wid gpu=$CUDA_VISIBLE_DEVICES start=$(date '+%F %T')" > "$P3_DATA/jobs/$job.claimed/info"
