@@ -109,6 +109,7 @@ Every step below was checked on G1 and H2 against what SONIC and SOMA Retargeter
 
 | Step | Command | Check |
 | --- | --- | --- |
+| MJCF from a URDF (if only a URDF is available) | `python scripts/urdf_to_mjcf.py robot.urdf robot.xml` | H2: same bodies, joints, axes and zero-pose body positions as SONIC's h2.xml |
 | SONIC robot module + assets | `python scripts/make_robot_module.py configs/robots/<robot>_module.yaml` then `python sonic_patches/apply.py --sonic $SONIC` | Isaac Lab / MuJoCo orders and index arrays equal SONIC's G1 and H2 modules (`--check`) |
 | Robot info for the adapter | `python scripts/export_robot_info.py ... --out configs/robots/<robot>.json` | action scales equal SONIC's |
 | Joint map | `python scripts/fit_joint_map.py ... --out configs/mapping/g1_to_<robot>.yaml` | zero-pose joint axes + paired retargets (sign, offset, correlation) |

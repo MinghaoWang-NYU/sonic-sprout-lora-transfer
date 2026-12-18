@@ -13,6 +13,7 @@ results/raw/
 
 # robot model files we may not redistribute (lab-provided Sprout model)
 sonic_patches/assets/
+robots_private/
 
 # python
 __pycache__/

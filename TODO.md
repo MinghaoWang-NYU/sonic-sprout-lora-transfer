@@ -25,9 +25,13 @@ Deadline: report + repository, 2026-12-22 23:59 ET. Plan and rationale: the Clau
 - [x] Joint-map drafting/checking tool (`scripts/fit_joint_map.py`: zero-pose joint axes + paired retargets);
       `configs/mapping/g1_to_h2.yaml` (29 same-name joints, sign +1, head joints unmapped).
 - [x] Headless Robot Configurator (`scripts/make_retarget_config.py`): rebuilds the shipped H2 calibration exactly.
+- [x] Robot module / experiment config / URDF->MJCF generators (`scripts/make_robot_module.py`,
+      `scripts/make_exp_config.py`, `scripts/urdf_to_mjcf.py`): reproduce SONIC's G1/H2 orders, H2 action scales,
+      the hand-written H2 config and SONIC's h2.xml kinematics.
 - [x] `configs/robots/h2.json`, experiment config `sonic_p3_h2`; adapter training on H2 runs (~3.0 s / iteration
       at 4096 environments). Fixed: the adapted actor must report the target's action count (`num_actions`).
-- [ ] Retarget the 2,400 locomotion clips to H2 (running), build `motion_lib_h2`, B0 and M1 (2,000 iterations).
+- [x] Retargeted the 2,400 locomotion clips to H2 (22.6 min), built `motion_lib_h2`; B0: 0% success, 9% progress.
+- [ ] M1 (2,000 iterations, running), then B1, M3, B2 queued (`scripts/queue_h2.sh`, tmux p3q).
 
 ## C. Sprout (model files expected from the lab on 12-18)
 - [ ] URDF + meshes, MJCF (same joint names as the URDF; hinge axes must be +x/+y/+z unit axes for SONIC's
