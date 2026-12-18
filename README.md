@@ -150,6 +150,14 @@ Results are read with `scripts/summarize_eval.py` (tracking metrics) and `script
 and figures in `results/` from all its runs so far. SONIC's motion library takes joint angles as the sum of axis-angle components, so
 a robot's MJCF hinge axes must be +x, +y or +z (the converter checks this).
 
+Test videos: SONIC's evaluation runs without rendering, so a run's test evaluation is repeated with
+recording on (`scripts/record_rollouts.sh <exp> <run> <motion lib>`, or `record_all_rollouts.sh` for
+several runs on one GPU): every test clip's robot and reference trajectories go to
+`$P3_DATA/rollouts/<run>/clips/<clip>.npz` (the metrics come out identical to the run's test result).
+`scripts/pick_test_clips.py` chooses clips (spread over the test set, plus the ones most runs fail on)
+and `MUJOCO_GL=egl scripts/render_rollouts.py` renders them with MuJoCo: the robot solid, the
+reference translucent at the robot's position, global drift in the caption.
+
 ## Tests
 
 ```bash

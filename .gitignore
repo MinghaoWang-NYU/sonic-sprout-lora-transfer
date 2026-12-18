@@ -27,3 +27,6 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# rendered videos (large; copied to the laptop, not committed)
+*.mp4

@@ -79,6 +79,12 @@ def patch_scripts(sonic: Path) -> list[str]:
                      "    from p3.sonic_hooks import register_obs_layout\n"
                      "    register_obs_layout(env)\n\n", "obs-layout"):
         done.append("eval_agent_trl.py: obs-layout")
+    if insert_before(ev, "    policy = trl_utils_common.custom_instantiate(",
+                     "    # [p3] record-rollouts: robot and reference trajectories of each clip (videos)\n"
+                     "    if config.get(\"p3_record_dir\", None):\n"
+                     "        from p3.sonic_hooks import record_rollouts\n"
+                     "        record_rollouts(env, config.p3_record_dir)\n\n", "record-rollouts"):
+        done.append("eval_agent_trl.py: record-rollouts")
     return done
 
 
