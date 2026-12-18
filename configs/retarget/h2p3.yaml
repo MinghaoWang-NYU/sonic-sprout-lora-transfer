@@ -1,0 +1,32 @@
+# SOMA Retargeter setup for H2 made the way Sprout's will be: zero pose by inspection, SOMA joints
+# mapped by the usual pattern, scale from the bounding box (the configurator's default), IK weights,
+# IK parameters and smooth-filter masks taken from the G1 setup instead of H2's hand-tuned ones.
+name: unitree_h2_p3
+vendor: p3
+urdf: /local_data/mw5945/project3/ext/GR00T-WholeBodyControl/gear_sonic/data/assets/robot_description/urdf/h2/h2.urdf
+zero_pose: {}                     # H2's all-zero pose already matches SOMA's (as in the shipped setup)
+mapping:
+  Hips: pelvis
+  Chest: torso_link
+  Head: head_yaw_link
+  LeftArm: left_shoulder_roll_link
+  LeftForeArm: left_elbow_link
+  LeftHand: left_wrist_yaw_link
+  RightArm: right_shoulder_roll_link
+  RightForeArm: right_elbow_link
+  RightHand: right_wrist_yaw_link
+  LeftLeg: left_hip_roll_link
+  LeftShin: left_knee_link
+  LeftFoot: left_ankle_pitch_link
+  RightLeg: right_hip_roll_link
+  RightShin: right_knee_link
+  RightFoot: right_ankle_pitch_link
+template: unitree_g1
+smooth_filter:                    # G1's masks on the corresponding H2 shoulder links
+  left_shoulder_pitch_link: [0.195, 1.02, 1.02]
+  left_shoulder_roll_link: [1.0, 1.02, 1.02]
+  left_shoulder_yaw_link: [0.3, 1.02, 1.02]
+  right_shoulder_pitch_link: [0.195, 1.02, 1.02]
+  right_shoulder_roll_link: [1.0, 1.02, 1.02]
+  right_shoulder_yaw_link: [0.3, 1.02, 1.02]
+scale: bbox

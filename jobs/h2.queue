@@ -1,0 +1,21 @@
+# H2 transfer experiments (priority order). Run name, exp config, motion library, iterations, overrides.
+# M1 (h2_m1) and B0 (h2_b0) ran first via scripts/run_h2_dryrun.sh.
+# Main comparison: full fine-tuning (SONIC's fine-tuning learning rate) and training from scratch.
+h2_b1 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 p3.actor.train=full p3.critic.train=full ++algo.config.actor_learning_rate=2e-5 ++algo.config.adaptive_lr_min=1e-5 ++algo.config.adaptive_lr_max=2e-4
+# The same transfer with everything robot-specific made by our own scripts (as Sprout will be).
+h2p3_m1 sonic_p3_h2p3 $P3_DATA/motion_lib_h2p3 2000
+h2_b2 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 p3.sonic_weights=null p3.actor.train=full p3.critic.train=full ++algo.config.actor_learning_rate=2e-5 ++algo.config.adaptive_lr_min=1e-5 ++algo.config.adaptive_lr_max=2e-4
+# Adapter variants: learnable map initialised from the hand map (M3), random learnable adapter (M2).
+h2_m3 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 p3.map_mode=learn_map_init
+h2_m2 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 p3.map_mode=learn_random
+# Controlled experiment 1: LoRA rank (alpha = 2r, as for r=16).
+h2_m1_r4 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 p3.lora_r=4 p3.lora_alpha=8
+h2_m1_r32 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 p3.lora_r=32 p3.lora_alpha=64
+# Controlled experiment 2: where LoRA goes. S-a: g1_dyn hidden layers, critic frozen; S-b: all g1_dyn layers, critic frozen.
+h2_m1_sa sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 'p3.actor.lora_targets=[{prefix:actor_module.decoders.g1_dyn,layers:hidden}]' p3.critic.train=frozen
+h2_m1_sb sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 p3.critic.train=frozen
+# Second seeds for the main comparison.
+h2_m1_s1 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 seed=1
+h2_b1_s1 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 seed=1 p3.actor.train=full p3.critic.train=full ++algo.config.actor_learning_rate=2e-5 ++algo.config.adaptive_lr_min=1e-5 ++algo.config.adaptive_lr_max=2e-4
+h2_m1_r8 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 p3.lora_r=8 p3.lora_alpha=16
+h2_b2_s1 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 seed=1 p3.sonic_weights=null p3.actor.train=full p3.critic.train=full ++algo.config.actor_learning_rate=2e-5 ++algo.config.adaptive_lr_min=1e-5 ++algo.config.adaptive_lr_max=2e-4

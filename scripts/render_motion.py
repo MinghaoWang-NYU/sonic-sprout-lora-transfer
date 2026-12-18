@@ -32,8 +32,9 @@ def load_model(mjcf: str) -> mujoco.MjModel:
         comp = ET.SubElement(root, "compiler")
     comp.set("meshdir", str(base / comp.get("meshdir", "")))  # absolute, since we load from a string
     world = root.find("worldbody")
-    ET.SubElement(world, "geom", {"name": "p3_floor", "type": "plane", "size": "0 0 0.05",
-                                  "rgba": "0.85 0.85 0.85 1", "contype": "0", "conaffinity": "0"})
+    if not any(g.get("type") == "plane" for g in world.findall("geom")):  # keep the model's own floor
+        ET.SubElement(world, "geom", {"name": "p3_floor", "type": "plane", "size": "0 0 0.05",
+                                      "rgba": "0.85 0.85 0.85 1", "contype": "0", "conaffinity": "0"})
     ET.SubElement(world, "light", {"pos": "0 0 4", "dir": "0 0 -1", "directional": "true"})
     vis = root.find("visual")
     if vis is None:

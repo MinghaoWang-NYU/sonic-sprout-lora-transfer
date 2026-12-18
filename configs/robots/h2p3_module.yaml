@@ -1,0 +1,31 @@
+# Unitree H2 brought in exactly as Sprout will be (scripts/setup_robot.sh h2p3 ...): every robot file
+# made by our scripts from the URDF alone, instead of SONIC's shipped h2.py / h2.xml.
+name: h2p3
+urdf: /local_data/mw5945/project3/ext/GR00T-WholeBodyControl/gear_sonic/data/assets/robot_description/urdf/h2/h2.urdf
+mjcf: /local_data/mw5945/project3/ext/GR00T-WholeBodyControl/gear_sonic/data/assets/robot_description/urdf/h2/h2p3_from_urdf.xml        # written by scripts/urdf_to_mjcf.py (stage mjcf)
+init_height: 1.04
+default_pose: {".*_hip_pitch_joint": -0.312, ".*_knee_joint": 0.669, ".*_ankle_pitch_joint": -0.363,
+               ".*_elbow_joint": 0.6, ".*_shoulder_pitch_joint": 0.2, "left_shoulder_roll_joint": 0.2,
+               "right_shoulder_roll_joint": -0.2}
+natural_freq_hz: 10.0
+damping_ratio: 2.0
+# motor parameters as in SONIC's h2.py (Unitree 7520-22 / 7520-14 / 5020 / 4010 actuators)
+armature:
+  ".*_hip_(pitch|roll)_joint|.*_knee_joint": 0.025101925
+  ".*_hip_yaw_joint|waist_yaw_joint": 0.010177520
+  ".*_ankle_.*|waist_(roll|pitch)_joint|head_.*": 0.00721945
+  ".*_wrist_(pitch|yaw)_joint": 0.00425
+  ".*_(shoulder_.*|elbow|wrist_roll)_joint": 0.003609725
+effort:
+  ".*_hip_yaw_joint|waist_yaw_joint": 264.0
+  ".*_hip_(pitch|roll)_joint|.*_knee_joint": 417.0
+  ".*_ankle_.*|waist_(roll|pitch)_joint|head_.*": 150.0
+  ".*_wrist_(pitch|yaw)_joint": 15.0
+  ".*_(shoulder_.*|elbow|wrist_roll)_joint": 75.0
+velocity:
+  ".*_hip_yaw_joint|waist_yaw_joint": 32.0
+  ".*_hip_(pitch|roll)_joint|.*_knee_joint": 20.0
+  ".*_wrist_(pitch|yaw)_joint": 22.0
+  ".*": 37.0
+vr_3points_bodies: [torso_link, left_wrist_pitch_link, right_wrist_pitch_link]
+foot_bodies: [left_ankle_roll_link, right_ankle_roll_link]

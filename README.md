@@ -119,6 +119,11 @@ Every step below was checked on G1 and H2 against what SONIC and SOMA Retargeter
 | Experiment config | `python scripts/make_exp_config.py --name <robot> --mjcf <robot>.xml --body-map <bodies>.yaml` | equals the hand-written `sonic_p3_h2.yaml` for H2 |
 | Zero-shot and training | `bash scripts/run_transfer.sh sonic_p3_<robot> <run> $P3_DATA/motion_lib_<robot> <iters> [p3.* overrides]` | `iters=0` evaluates the untrained adapter (B0) |
 
+`scripts/setup_robot.sh <name> mjcf module info retarget map data config smoke b0` runs these steps in order
+from `configs/robots/<name>_module.yaml`, `configs/robots/<name>_bodies.yaml` and `configs/retarget/<name>.yaml`
+(H2 rebuilt this way as robot type `h2p3`). Experiments are lines of a queue file (`jobs/h2.queue`) run by
+`scripts/worker.sh`, one worker per GPU.
+
 Results are read with `scripts/summarize_eval.py` (tracking metrics) and `scripts/parse_train_log.py`
 (learning curves). SONIC's motion library takes joint angles as the sum of axis-angle components, so
 a robot's MJCF hinge axes must be +x, +y or +z (the converter checks this).
