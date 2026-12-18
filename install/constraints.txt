@@ -1,0 +1,4 @@
+# Versions fixed by Isaac Sim 5.1.0 (isaacsim-core / isaacsim-kernel); never let pip change them.
+torch==2.7.0
+torchvision==0.22.0
+torchaudio==2.7.0

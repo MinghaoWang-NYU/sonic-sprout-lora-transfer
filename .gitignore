@@ -1,0 +1,28 @@
+# third-party code, weights and data are fetched by install/setup_maxwell.sh and scripts/, never committed
+ext/
+data/
+logs/
+runs/
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.tar.gz
+*.csv.gz
+results/raw/
+
+# robot model files we may not redistribute (lab-provided Sprout model)
+sonic_patches/assets/
+
+# python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.pytest_tmp/
+*.pyc
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

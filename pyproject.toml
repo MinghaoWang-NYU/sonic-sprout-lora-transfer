@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=67"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "p3"
+version = "0.1.0"
+description = "Transfer the pretrained SONIC humanoid controller to new robots with a joint map and LoRA"
+requires-python = ">=3.10"
+dependencies = ["torch", "pyyaml", "omegaconf", "loguru"]
+
+[tool.setuptools.packages.find]
+include = ["p3*"]

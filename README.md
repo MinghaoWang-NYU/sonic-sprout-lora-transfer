@@ -1,0 +1,121 @@
+# SONIC → Sprout: transferring a pretrained humanoid controller with a joint map and LoRA
+
+NYU CS-GY 6953 Deep Learning, Fall 2026 — Project 3 (open-ended research project).
+
+[SONIC](https://nvlabs.github.io/GEAR-SONIC/) is NVIDIA's motion-tracking foundation controller for humanoids,
+released only for the Unitree G1. This project asks whether it can be moved to a different humanoid,
+Fauna Sprout, by keeping all pretrained weights frozen, mapping Sprout's joints onto the G1 joint
+slots the network expects, and training only small LoRA updates with SONIC's own PPO pipeline and
+reward (unchanged, apart from Sprout's link names).
+
+> Status: work in progress. Environment, adapter, LoRA and data pipeline are in place and tested;
+> Sprout integration starts once the lab's Sprout simulation model is available. See [TODO.md](TODO.md).
+
+## Method
+
+```
+Sprout obs ──► joint map P ──► frozen SONIC (G1 encoder → FSQ token → g1_dyn decoder + LoRA) ──► joint map Q ──► Sprout PD targets
+```
+
+* **Joint map** (`p3/joint_map.py`): a hand-written YAML pairs every G1 joint slot with a Sprout joint
+  (or none), with an axis sign and a zero offset. From it and both robots' default poses and action
+  scales, the map converts reference joint positions, joint positions relative to the default pose,
+  velocities, previous actions and the action itself, so that the same network output produces the
+  same joint angle on either robot. G1 slots Sprout lacks read as "at the G1 default"; Sprout joints
+  G1 lacks (grippers, neck) stay at their default.
+* **Observation rewriting** (`p3/obs_layout.py`): only the joint-indexed terms of SONIC's policy,
+  critic and tokenizer observations are rewritten; all other terms pass through.
+* **Adapted modules** (`p3/adapted_modules.py`): `AdaptedActor` / `AdaptedCritic` subclass SONIC's
+  `Actor` / `Critic`, build the networks with G1 dimensions so the released checkpoint loads
+  unchanged, and wrap them with the joint map. They are selected from Hydra configs, so SONIC's
+  trainer, rollout code and rewards are used as they are.
+* **LoRA** (`p3/lora.py`): `LoRALinear` keeps the original weight names; B starts at zero, so training
+  starts exactly from SONIC. After training, LoRA can be merged back into plain linear layers.
+
+Methods compared:
+
+| ID | Method | Joint map | SONIC weights | Trained |
+|----|--------|-----------|---------------|---------|
+| B0 | zero-shot | fixed | loaded | nothing |
+| B1 | full fine-tuning | fixed | loaded | all |
+| B2 | from scratch | fixed | random init | all |
+| M1 | map + LoRA (main) | fixed | loaded, frozen | LoRA + action std |
+| M2 | learned I/O maps + LoRA | random init, learned | loaded, frozen | maps + LoRA |
+| M3 | map-initialised learned I/O maps + LoRA | from the YAML, learned | loaded, frozen | maps + LoRA |
+
+Controlled experiments: LoRA rank r ∈ {4, 8, 16, 32} (α = 32), and LoRA placement
+(S-a: decoder hidden layers; S-b: all decoder layers; S-c = M1: all decoder layers + critic).
+
+Parameter counts (G1 encoder + decoders + action std; teleop/SMPL encoders inactive; r = 16):
+
+| Scope | Actor params | Actor trainable | Critic params | Critic trainable |
+|-------|-------------:|----------------:|--------------:|-----------------:|
+| S-a | 17,950,970 | 188,445 | 11,503,105 | 0 |
+| S-b | 18,008,298 | 245,773 | 11,503,105 | 0 |
+| S-c (M1) | 18,008,298 | 245,773 | 11,758,817 | 255,712 |
+
+## Repository layout
+
+```
+p3/                 adapter, LoRA, observation rewriting, SONIC hooks (Python package)
+sonic_patches/      idempotent edits to the SONIC checkout + new robot configs (apply.py)
+configs/robots/     joint order, default pose and action scale of each robot (JSON)
+configs/mapping/    joint maps (YAML)
+scripts/            data selection and preparation, robot-info export
+install/            Maxwell setup (setup_maxwell.sh), environment (env.sh), version constraints
+tests/              CPU tests, including an end-to-end check against the released SONIC weights
+```
+
+## Setup (Maxwell: Ubuntu 24.04, RTX 6000 Ada, no sudo)
+
+```bash
+bash install/setup_maxwell.sh 2>&1 | tee logs/setup.log    # Python 3.11, Isaac Sim 5.1.0, Isaac Lab 2.3.2,
+                                                            # SONIC at a pinned commit, weights, patches
+source install/env.sh                                       # before every session
+```
+
+Version notes: Isaac Sim 5.1.0 pins torch 2.7.0; `pyarrow` is held at 21.0.0 (newer needs NumPy 2) and
+`vector-quantize-pytorch` at 1.31.0 (1.34 rejects SONIC's 32×32 FSQ).
+
+Smoke test (G1, sample data):
+
+```bash
+python gear_sonic/train_agent_trl.py +exp=manager/universal_token/all_modes/sonic_release \
+  num_envs=16 headless=True use_wandb=false ++algo.config.num_learning_iterations=5 \
+  ++manager_env.commands.motion.motion_lib_cfg.motion_file=sample_data/robot_filtered \
+  ++manager_env.commands.motion.motion_lib_cfg.smpl_motion_file=sample_data/smpl_filtered
+```
+
+## Data
+
+[BONES-SEED](https://huggingface.co/datasets/bones-studio/seed) (gated; accept the license and run
+`hf auth login` first).
+
+```bash
+python scripts/select_clips.py --metadata <bones_seed>/metadata/seed_metadata_v004.parquet --out $P3_DATA/lists
+bash scripts/prepare_g1_data.sh          # G1 CSVs -> SONIC motion library, for the G1 reproduction
+```
+
+Locomotion set: "Basic Locomotion Neutral", standing, no props, no vertical movement, walking /
+turning / transitions, 2–20 s; 1,200 original+mirror pairs split 80/10/10 by pair
+(1,920 / 240 / 240 clips). A separate random set of 600 clips covers the whole dataset for evaluation.
+
+## Tests
+
+```bash
+SONIC_ROOT=<GR00T-WholeBodyControl> SONIC_WEIGHTS=<sonic_release/last.pt> \
+PYTHONPATH=<GR00T-WholeBodyControl>:. pytest -q tests/test_p3.py
+```
+
+`test_adapted_modules_match_sonic` builds a synthetic robot (G1 with shuffled joint order, flipped
+axes, other zero offsets, default pose and action scales), feeds it observations equivalent to
+random G1 observations, and checks that the adapted actor and critic reproduce SONIC's G1 outputs.
+
+## Acknowledgements and licenses
+
+* SONIC / GR00T-WholeBodyControl (NVIDIA): code Apache-2.0, weights NVIDIA Open Model License.
+  Not redistributed here; `install/setup_maxwell.sh` downloads them.
+* BONES-SEED (Bones Studio): BONES-SEED License. Not redistributed.
+* Isaac Lab (BSD-3), Isaac Sim (NVIDIA license).
+* The Fauna Sprout simulation model comes from the AI4CE lab and is not included in this repository.
+* Large language model use: Claude (Anthropic) assisted with code and documentation.
