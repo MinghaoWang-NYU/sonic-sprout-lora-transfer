@@ -4,6 +4,7 @@
 h2_b1 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 p3.actor.train=full p3.critic.train=full ++algo.config.actor_learning_rate=2e-5 ++algo.config.adaptive_lr_min=1e-5 ++algo.config.adaptive_lr_max=2e-4
 # The same transfer with everything robot-specific made by our own scripts (as Sprout will be).
 h2p3_m1 sonic_p3_h2p3 $P3_DATA/motion_lib_h2p3 2000
+h2p3_b0 sonic_p3_h2p3 $P3_DATA/motion_lib_h2p3 0
 h2_b2 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 p3.sonic_weights=null p3.actor.train=full p3.critic.train=full ++algo.config.actor_learning_rate=2e-5 ++algo.config.adaptive_lr_min=1e-5 ++algo.config.adaptive_lr_max=2e-4
 # Adapter variants: learnable map initialised from the hand map (M3), random learnable adapter (M2).
 h2_m3 sonic_p3_h2 $P3_DATA/motion_lib_h2 2000 p3.map_mode=learn_map_init

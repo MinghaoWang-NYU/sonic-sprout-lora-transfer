@@ -10,7 +10,7 @@
 #   map       configs/mapping/g1_to_<name>.yaml from zero-pose joint axes + the paired check clips
 #   data      motion library from the retargeted CSVs (prepare_robot_data.sh)
 #   config    experiment config sonic_p3_<name> (make_exp_config.py), copied into SONIC
-#   smoke     16 environments, 3 training iterations
+#   smoke     16 environments, 3 training iterations; on success marks the config ready for workers
 #   b0        zero-shot evaluation of the untrained adapter (run_transfer.sh ... 0)
 # Inputs: configs/robots/<name>_module.yaml, configs/robots/<name>_bodies.yaml, configs/retarget/<name>.yaml
 set -euo pipefail
@@ -83,9 +83,19 @@ for stage in "$@"; do
     python "$R/sonic_patches/apply.py" --sonic "$SONIC" ;;
   smoke)
     log "smoke test"
+    rm -f "$P3_DATA/jobs/ready/sonic_p3_$name"
+    set +e
     bash "$R/scripts/train.sh" "sonic_p3_$name" smoke num_envs=16 ++algo.config.num_learning_iterations=3 \
       "++manager_env.commands.motion.motion_lib_cfg.motion_file=$P3_DATA/motion_lib_$name/loco_val" \
-      | grep -E "\[p3\]|Learning iteration|Mean rewards|Error|Traceback" || true ;;
+      > "$R/logs/smoke_$name.log" 2>&1
+    rc=$?
+    set -e
+    grep -aE "\[p3\]|Learning iteration|Mean rewards|Error|Traceback" "$R/logs/smoke_$name.log" | tail -20
+    if [ $rc -ne 0 ] || ! grep -aq "Learning iteration 3 " "$R/logs/smoke_$name.log"; then
+      log "smoke test FAILED (logs/smoke_$name.log)"; exit 1
+    fi
+    # queued jobs on this config start only after this marker exists (scripts/worker.sh)
+    mkdir -p "$P3_DATA/jobs/ready" && touch "$P3_DATA/jobs/ready/sonic_p3_$name" ;;
   b0)
     log "zero-shot evaluation"
     bash "$R/scripts/run_transfer.sh" "sonic_p3_$name" "${name}_b0" "$P3_DATA/motion_lib_$name" 0 ;;

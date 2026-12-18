@@ -122,7 +122,19 @@ Every step below was checked on G1 and H2 against what SONIC and SOMA Retargeter
 `scripts/setup_robot.sh <name> mjcf module info retarget map data config smoke b0` runs these steps in order
 from `configs/robots/<name>_module.yaml`, `configs/robots/<name>_bodies.yaml` and `configs/retarget/<name>.yaml`
 (H2 rebuilt this way as robot type `h2p3`). Experiments are lines of a queue file (`jobs/h2.queue`) run by
-`scripts/worker.sh`, one worker per GPU.
+`scripts/worker.sh`, one worker per GPU:
+
+```bash
+tmux new-session -d -s p3w4 "export CUDA_VISIBLE_DEVICES=4; bash scripts/worker.sh jobs/h2.queue 2>&1 | tee -a logs/worker_gpu4.log"
+```
+
+Workers share the queue (a job is claimed by creating `$P3_DATA/jobs/<run>.claimed`). Each takes the
+first unclaimed job whose motion library exists and whose experiment config passed the smoke test
+(`$P3_DATA/jobs/ready/<exp>`, written by `setup_robot.sh <name> smoke`), and waits while the remaining
+jobs are not ready. `touch $P3_DATA/jobs/stop_gpu<gpu>` stops a worker after its current job
+(`WORKER_ID=gpu4b` names a second worker on the same GPU, stopped by `stop_gpu4b`).
+`sonic_patches/apply.py` replaces files atomically and leaves identical ones alone, so a robot can be
+set up while other GPUs train.
 
 Results are read with `scripts/summarize_eval.py` (tracking metrics) and `scripts/parse_train_log.py`
 (learning curves). SONIC's motion library takes joint angles as the sum of axis-angle components, so

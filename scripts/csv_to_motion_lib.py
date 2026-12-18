@@ -50,7 +50,10 @@ def parse_mjcf(path: str):
         for j in hinges:
             if j.get("type", "hinge") != "hinge":
                 raise ValueError(f"joint {j.get('name')}: type {j.get('type')} is not supported")
-            axis = np.array([float(a) for a in j.get("axis", "0 0 1").split()], dtype=np.float32)
+            if j.get("axis") is None:  # MuJoCo's default, but Humanoid_Batch needs it spelled out
+                raise ValueError(f"joint {j.get('name')}: no axis attribute (SONIC's motion library "
+                                 "reads it explicitly; write axis=\"0 0 1\")")
+            axis = np.array([float(a) for a in j.get("axis").split()], dtype=np.float32)
             joints.append((j.get("name"), axis, b))
         for child in node.findall("body"):
             visit(child)

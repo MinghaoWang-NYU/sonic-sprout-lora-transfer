@@ -17,10 +17,50 @@ import sys
 import xml.etree.ElementTree as ET
 
 import mujoco
+import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from csv_to_motion_lib import parse_mjcf  # noqa: E402
 from make_robot_module import urdf_order  # noqa: E402
+
+
+def _vec(e, key, default):
+    return np.array([float(v) for v in e.get(key, default).split()])
+
+
+def flatten_frames(root: ET.Element) -> int:
+    """Move the children of every <frame> into the frame's parent, folding the frame's pose into
+    theirs. MuJoCo writes fused static links (fixed URDF joints) as frames, but SONIC's mesh loader
+    expects every mesh geom to sit directly in a named body."""
+    n = 0
+    while True:
+        hit = next(((par, f) for par in root.iter() for f in list(par) if f.tag == "frame"), None)
+        if hit is None:
+            return n
+        par, frame = hit
+        fp, fq = _vec(frame, "pos", "0 0 0"), _vec(frame, "quat", "1 0 0 0")
+        if set(frame.attrib) - {"name", "pos", "quat"}:
+            raise ValueError(f"frame with unsupported attributes {frame.attrib}")
+        at = list(par).index(frame)
+        for k, child in enumerate(list(frame)):
+            if "fromto" in child.attrib:
+                a, b = np.split(_vec(child, "fromto", ""), 2)
+                ra, rb = np.zeros(3), np.zeros(3)
+                mujoco.mju_rotVecQuat(ra, a, fq)
+                mujoco.mju_rotVecQuat(rb, b, fq)
+                child.set("fromto", " ".join(f"{v:.9g}" for v in np.concatenate([ra + fp, rb + fp])))
+            else:
+                if set(child.attrib) & {"euler", "axisangle", "xyaxes", "zaxis"}:
+                    raise ValueError(f"{child.tag} in a frame uses an orientation other than quat")
+                cp, cq = _vec(child, "pos", "0 0 0"), _vec(child, "quat", "1 0 0 0")
+                rp, q = np.zeros(3), np.zeros(4)
+                mujoco.mju_rotVecQuat(rp, cp, fq)
+                mujoco.mju_mulQuat(q, fq, cq)
+                child.set("pos", " ".join(f"{v:.9g}" for v in rp + fp))
+                child.set("quat", " ".join(f"{v:.9g}" for v in q))
+            par.insert(at + k, child)
+        par.remove(frame)
+        n += 1
 
 
 def main() -> None:
@@ -71,6 +111,7 @@ def main() -> None:
     raw.unlink()
 
     tree = ET.fromstring(xml)
+    flatten_frames(tree)
     world = tree.find("worldbody")
     base = world.find("body")
     if base is None:
@@ -78,6 +119,11 @@ def main() -> None:
     if base.find("freejoint") is None and not any(j.get("type") == "free" for j in base.findall("joint")):
         base.insert(0, ET.Element("freejoint", {"name": "floating_base_joint"}))
     hinges = [j.get("name") for j in world.iter("joint") if j.get("type", "hinge") == "hinge"]
+    # MuJoCo leaves out default values when it saves (axis "0 0 1"), but SONIC's motion library
+    # reads every hinge's axis attribute: write them all out
+    for j in world.iter("joint"):
+        if j.get("type", "hinge") == "hinge" and j.get("axis") is None:
+            j.set("axis", "0 0 1")
     act = tree.find("actuator")
     if act is None:
         act = ET.SubElement(tree, "actuator")

@@ -17,12 +17,33 @@ Edits (each guarded by a "[p3]" marker, so running twice changes nothing):
 from __future__ import annotations
 
 import argparse
+import filecmp
+import os
 import re
 import shutil
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MARK = "[p3]"
+
+
+def atomic_write(path: Path, text: str) -> None:
+    """Write via a temporary file and a rename, so that a run starting up meanwhile (another GPU
+    worker) never reads a half-written file."""
+    tmp = path.with_name(path.name + ".p3tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
+def atomic_copy(src: Path, dst: Path) -> bool:
+    """Copy src to dst the same way, and only when dst does not already hold the same bytes."""
+    if dst.exists() and filecmp.cmp(src, dst, shallow=False):
+        return False
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".p3tmp")
+    shutil.copy2(src, tmp)
+    os.replace(tmp, dst)
+    return True
 
 
 def insert_before(path: Path, anchor: str, block: str, tag: str) -> bool:
@@ -33,7 +54,7 @@ def insert_before(path: Path, anchor: str, block: str, tag: str) -> bool:
     if idx < 0:
         raise RuntimeError(f"{path}: anchor not found: {anchor!r}")
     line_start = text.rfind("\n", 0, idx) + 1
-    path.write_text(text[:line_start] + block + text[line_start:])
+    atomic_write(path, text[:line_start] + block + text[line_start:])
     return True
 
 
@@ -68,13 +89,13 @@ def register_robot(sonic: Path, name: str) -> list[str]:
     up = name.upper()
     done = []
     robots = sonic / "gear_sonic" / "envs" / "manager_env" / "robots"
-    shutil.copy2(HERE / "robots" / f"{name}.py", robots / f"{name}.py")
-    done.append(f"robots/{name}.py copied")
+    if atomic_copy(HERE / "robots" / f"{name}.py", robots / f"{name}.py"):
+        done.append(f"robots/{name}.py copied")
 
     init = robots / "__init__.py"
     line = f"from gear_sonic.envs.manager_env.robots.{name} import *  # noqa: F401,F403  {MARK} robot-{name}\n"
     if f"{MARK} robot-{name}" not in init.read_text():
-        init.write_text(init.read_text() + line)
+        atomic_write(init, init.read_text() + line)
         done.append("robots/__init__.py")
 
     cfg = sonic / "gear_sonic" / "envs" / "manager_env" / "modular_tracking_env_cfg.py"
@@ -92,7 +113,7 @@ def register_robot(sonic: Path, name: str) -> list[str]:
         if anchor not in text:
             raise RuntimeError("robot_mapping not found in modular_tracking_env_cfg.py")
         text = text.replace(anchor, anchor + entry, 1)
-        cfg.write_text(text)
+        atomic_write(cfg, text)
         done.append("modular_tracking_env_cfg.py")
 
     conv = sonic / "gear_sonic" / "trl" / "utils" / "order_converter.py"
@@ -115,7 +136,7 @@ def register_robot(sonic: Path, name: str) -> list[str]:
         anchor = "\n\ndef load_qpos_from_csv"
         if anchor not in text:
             raise RuntimeError("order_converter.py anchor not found")
-        conv.write_text(text.replace(anchor, block + anchor, 1))
+        atomic_write(conv, text.replace(anchor, block + anchor, 1))
         done.append(f"order_converter.py: {cls}")
 
     assets = HERE / "assets"
@@ -123,8 +144,10 @@ def register_robot(sonic: Path, name: str) -> list[str]:
         dst = sonic / "gear_sonic" / "data" / "assets" / "robot_description"
         for sub in ("urdf", "mjcf"):
             if (assets / sub).exists():
-                shutil.copytree(assets / sub, dst / sub, dirs_exist_ok=True)
-                done.append(f"assets/{sub} copied")
+                n = sum(atomic_copy(f, dst / sub / f.relative_to(assets / sub))
+                        for f in sorted((assets / sub).rglob("*")) if f.is_file())
+                if n:
+                    done.append(f"assets/{sub}: {n} files updated")
     return done
 
 
@@ -133,12 +156,8 @@ def copy_configs(sonic: Path) -> list[str]:
     if not src.exists():
         return []
     dst = sonic / "gear_sonic" / "config"
-    files = [p for p in src.rglob("*.yaml")]
-    for p in files:
-        target = dst / p.relative_to(src)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(p, target)
-    return [f"config: {len(files)} yaml files"]
+    n = sum(atomic_copy(p, dst / p.relative_to(src)) for p in sorted(src.rglob("*.yaml")))
+    return [f"config: {n} yaml files updated"] if n else []
 
 
 def main():
