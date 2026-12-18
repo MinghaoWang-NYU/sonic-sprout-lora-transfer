@@ -7,6 +7,15 @@ Procrustes-aligned in mm, velocity and acceleration errors, feet-only global MPJ
 - `eval_g1.csv`: released checkpoint on G1 (`g1_release`); the same weights wrapped in the
   adapter with the identity map, untrained (`g1_identity_adapter`), with the current repo's
   mass randomisation (wrists/torso x0.8-2.5) and with the release's (x0.8-1.5, `_mass15`).
-- `eval_h2.csv`: transfer to Unitree H2; `<run>_s<step>` = checkpoint after <step> iterations
-  (`h2_b0_s0` = zero-shot adapter).
-- `curves/`: per-iteration training statistics from `scripts/parse_train_log.py`.
+- `eval_h2.csv`: transfer to Unitree H2 with SONIC's shipped H2 files; `<run>_s<step>` = checkpoint
+  after <step> iterations (`h2_b0_s0` = zero-shot adapter).
+- `eval_h2p3.csv`: the same transfer with H2 rebuilt from its URDF by our own scripts (robot type
+  `h2p3`, the path Sprout will take).
+- `curves/`: per-iteration training statistics from `scripts/parse_train_log.py`; mean episode
+  length and return are SONIC's, over the last 100 finished episodes.
+- `figures/`: `<robot>_training` (episode length and return, trailing median over 25 iterations)
+  and `<robot>_checkpoints` (validation success and MPJPE-L per checkpoint), from
+  `scripts/plot_results.py`.
+
+`bash scripts/collect_results.sh <robot>` rebuilds the curves, the robot's evaluation table and its
+figures from all runs so far.

@@ -58,6 +58,10 @@ Deadline: report + repository, 2026-12-22 23:59 ET. Plan and rationale: the Clau
 
 ## E. Analysis and delivery
 - [ ] Results table, learning curves, rank sweep, scope/interface comparison, failure analysis (figures in English).
+      `scripts/collect_results.sh <robot>` refreshes curves, evaluation table and figures from the runs so far.
+- Failure-analysis material so far: h2_m1 iteration 376 logged an episode return of -73,887 (about 17 around it),
+  almost all from `rew/anti_shake_ang_vel` (-1,604): a simulation blow-up in one environment; training went on
+  normally. Figures smooth with a trailing median so one such iteration does not distort a curve.
 - [ ] Report (<= 8 pages) and repository clean-up.
 
 ## Notes

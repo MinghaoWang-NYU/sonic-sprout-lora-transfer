@@ -140,7 +140,8 @@ been idle for 15 minutes, up to 5 workers, until no unclaimed job is left.
 set up while other GPUs train.
 
 Results are read with `scripts/summarize_eval.py` (tracking metrics) and `scripts/parse_train_log.py`
-(learning curves). SONIC's motion library takes joint angles as the sum of axis-angle components, so
+(learning curves); `scripts/collect_results.sh <robot>` refreshes a robot's curves, evaluation table
+and figures in `results/` from all its runs so far. SONIC's motion library takes joint angles as the sum of axis-angle components, so
 a robot's MJCF hinge axes must be +x, +y or +z (the converter checks this).
 
 ## Tests

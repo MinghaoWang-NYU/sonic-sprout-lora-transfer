@@ -5,7 +5,9 @@
       [--curves results/curves] [--eval results/eval_h2.csv] [--out results/figures]
 
 Writes, for the robot:
-  <robot>_training.png/pdf   mean episode length and mean reward per iteration (two panels)
+  <robot>_training.png/pdf   mean episode length and mean episode return per iteration (two panels;
+                             SONIC logs both over the last 100 finished episodes), each smoothed by a
+                             trailing median over 25 iterations
   <robot>_checkpoints.png/pdf  validation success rate and MPJPE-L at each saved checkpoint
 Each method keeps one colour in every figure (METHODS below); the zero-shot adapter (B0) is a
 dashed reference line. Episode length is converted from control steps (50 Hz) to seconds.
@@ -74,11 +76,13 @@ def read_curve(path: pathlib.Path):
 
 
 def smooth(v, k=25):
-    out, acc = [], []
-    for x in v:
-        acc.append(x)
-        acc = acc[-k:]
-        out.append(sum(acc) / len(acc))
+    """Trailing median over k iterations: robust to single-iteration spikes (a simulation blow-up in
+    one environment once logged an episode return of -73,887 against ~17 around it)."""
+    out = []
+    for i in range(len(v)):
+        w = sorted(x for x in v[max(0, i - k + 1):i + 1] if x == x)
+        out.append(w[len(w) // 2] if len(w) % 2 else 0.5 * (w[len(w) // 2 - 1] + w[len(w) // 2])
+                   if w else float("nan"))
     return out
 
 
@@ -101,7 +105,8 @@ def training_figure(robot, runs, curves_dir, out):
         return None
     style(axes[0], f"{robot.upper()}: episode length during training", "iteration",
           "mean episode length (s)")
-    style(axes[1], f"{robot.upper()}: reward during training", "iteration", "mean reward per step")
+    style(axes[1], f"{robot.upper()}: episode return during training", "iteration",
+          "episode return (mean of last 100)")
     if len(drawn) > 1:
         shared_legend(fig, axes[0], len(drawn))
     for ext in ("png", "pdf"):
