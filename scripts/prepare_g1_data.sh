@@ -18,19 +18,24 @@ EOF
 
 echo "=== $(date '+%F %T') extract the selected clips"
 cat "$LISTS"/loco_{train,val,test}_g1_members.txt "$LISTS"/random_eval_g1_members.txt | sort -u > "$LISTS/g1_members_all.txt"
-first=$(tar -tzf g1.tar.gz | head -1)
-prefix=""; [[ "$first" == ./* ]] && prefix="./"
-sed "s|^|$prefix|" "$LISTS/g1_members_all.txt" > "$LISTS/g1_members_all.tar.txt"
-tar -xzf g1.tar.gz -T "$LISTS/g1_members_all.tar.txt"
-echo "extracted $(find g1/csv -name '*.csv' | wc -l) CSV files"
+# archive members are stored as g1/csv/<session>/<clip>.csv, the same paths as in the metadata
+missing=$(while read -r m; do [ -f "$m" ] || echo "$m"; done < "$LISTS/g1_members_all.txt" | wc -l)
+if [ "$missing" -gt 0 ]; then
+  # one pass over the whole archive; tar exits non-zero if a listed member is absent
+  tar --use-compress-program=pigz -xf g1.tar.gz -T "$LISTS/g1_members_all.txt" || echo "tar: some members were not found"
+fi
+echo "extracted $(find g1/csv -name '*.csv' | wc -l) CSV files ($(wc -l < "$LISTS/g1_members_all.txt") listed)"
 
 echo "=== $(date '+%F %T') convert + filter, one split at a time"
 cd "$SONIC"
 for split in loco_train loco_val loco_test random_eval; do
   stage=$P3_DATA/tmp_csv/$split
   rm -rf "$stage"; mkdir -p "$stage"
+  # keep the session folders: the converter runs one worker per session folder
   while read -r member; do
-    [ -n "$member" ] && ln -sf "$RAW/$member" "$stage/$(basename "$member")"
+    [ -n "$member" ] && [ -f "$RAW/$member" ] || continue
+    session=$(basename "$(dirname "$member")")
+    mkdir -p "$stage/$session" && ln -sf "$RAW/$member" "$stage/$session/$(basename "$member")"
   done < "$LISTS/${split}_g1_members.txt"
   python gear_sonic/data_process/convert_soma_csv_to_motion_lib.py \
       --input "$stage" --output "$OUT/${split}_raw" --fps 30 --fps_source 120 --individual --num_workers 16

@@ -125,6 +125,8 @@ class AdaptedActor(Actor, _AdapterSetup):
             "robot.algo_obs_dim_dict.tokenizer": tok_plan.out_dim,
         })
         super().__init__(g1_cfg, algo_config, backbone, **kwargs)
+        # the trainer sizes its action buffers from num_actions: the policy acts in target dims
+        self.num_actions = n_t
         self.joint_map = jm
         self._actor_plan = actor_plan
         self._tok_plan = tok_plan

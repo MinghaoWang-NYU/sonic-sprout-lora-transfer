@@ -292,6 +292,9 @@ def test_adapted_modules_match_sonic(tmp_path):
     jm = actor.joint_map
     expected = a_g1 @ jm.W_out.T + jm.c
     assert torch.allclose(a_t, expected, atol=1e-4), (a_t - expected).abs().max()
+    # the trainer sizes action buffers from num_actions; std must be in target dims too
+    assert actor.num_actions == jm.n_target == a_t.shape[-1]
+    assert actor.get_std.shape[-1] == jm.n_target
     assert torch.allclose(v_t, v_g1, atol=1e-4), (v_t - v_g1).abs().max()
 
     # trainable parameters: LoRA + std only (actor), LoRA only (critic)

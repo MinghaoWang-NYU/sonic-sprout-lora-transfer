@@ -1,0 +1,121 @@
+# @package _global_
+# Project 3: the released SONIC (G1) transferred to Unitree H2 (31 DOF) through the embodiment
+# adapter: fixed G1->H2 joint map (configs/mapping/g1_to_h2.yaml) + LoRA on the g1_dyn decoder and
+# the critic (method M1). Other methods are CLI overrides of the p3 block, e.g.
+#   p3.map_mode=learn_map_init (M3) | p3.map_mode=learn_random (M2) | p3.actor.train=full (B1)
+#   p3.sonic_weights=null p3.actor.train=full p3.critic.train=full (B2, from scratch)
+# Environment, reward and PPO settings follow SONIC's own sonic_h2.yaml.
+# Launch with scripts/train.sh sonic_p3_h2 <run name> [overrides].
+
+defaults:
+  - /algo: ppo_im_phc
+  - /manager_env: base_env
+  - /callbacks/read_eval
+  - /callbacks/im_resample
+  - override /trainer: trl
+  - override /actor_critic: universal_token/all_mlp_v1
+  - override /manager_env/observations/tokenizer: unitoken_g1_only
+  - override /manager_env/observations/policy: local_dir_hist
+  - override /manager_env/observations/critic: privileged_mf_hist
+  - override /manager_env/events: tracking/level0_4
+  - override /manager_env/terminations: tracking/base_adaptive_strict_ori_foot_xyz
+  - override /manager_env/rewards: tracking/base_5point_local_feet_acc
+
+use_manager_env: true
+
+exp_base: ${hydra:runtime.choices.exp}
+exp_var: test
+experiment_name: ${exp_base}_${exp_var}
+experiment_dir: ${base_dir}/${project_name}/${experiment_name}-${timestamp}
+
+num_envs: 4096
+project_name: P3_H2
+
+actor_prop_history_length: 10
+actor_actions_history_length: 10
+critic_prop_history_length: 10
+critic_actions_history_length: 10
+
+p3:
+  mapping_file: ${oc.env:P3}/configs/mapping/g1_to_h2.yaml
+  source_info: ${oc.env:P3}/configs/robots/g1_model_12_dex.json
+  target_info: ${oc.env:P3}/configs/robots/h2.json
+  map_mode: fixed            # fixed | learn_map_init (M3) | learn_random (M2)
+  sonic_weights: ${oc.env:SONIC}/sonic_release/last.pt   # null -> random init (B2)
+  init_std: null             # null keeps the checkpoint's action std
+  min_std: 0.001
+  seed: ${seed}
+  lora_r: 16
+  lora_alpha: 32
+  actor:
+    train: lora              # lora | full | frozen
+    lora_targets: [{prefix: actor_module.decoders.g1_dyn, layers: all}]
+  critic:
+    train: lora
+    lora_targets: [{prefix: critic_module, layers: all}]
+
+manager_env:
+  rewards:
+    feet_acc:
+      weight: -2.5e-6
+    anti_shake_ang_vel:          # H2 has no head_link (new-embodiment guide)
+      params:
+        body_names: ["left_wrist_yaw_link", "right_wrist_yaw_link", "head_yaw_link"]
+  config:
+    robot:
+      type: h2
+    terrain_type: trimesh
+  commands:
+    motion:
+      reward_point_body: ["torso_link", "left_wrist_yaw_link", "right_wrist_yaw_link"]
+      reward_point_body_offset: [[0.0, 0.0, 0.5], [0.0, -0.0, 0.0], [0.0, -0.0, 0.0]]
+      num_future_frames: 10
+      dt_future_ref_frames: 0.1
+      smpl_num_future_frames: 10
+      smpl_dt_future_ref_frames: 0.02
+      cat_upper_body_poses: true
+      cat_upper_body_poses_prob: 0.5
+      freeze_frame_aug: true
+      teleop_sample_prob_when_smpl: 0.5
+      motion_lib_cfg:
+        adaptive_sampling:
+          adp_samp_failure_rate_max_over_mean: 200
+        motion_file: null
+        smpl_motion_file: dummy
+        smpl_y_up: true
+        asset:
+          assetFileName: "h2.xml"
+
+algo:
+  config:
+    empty_cache_every_n_ppo_epoch: -1
+    num_steps_per_env: 24
+    use_clampped_std: true
+    std_clamp_min: 0.001
+    std_clamp_max: 0.5
+    max_grad_norm: 0.1
+    load_optimizer: false
+    # one learning rate drives every parameter group; LoRA uses 10x the full fine-tuning rate
+    actor_learning_rate: 2e-4
+    adaptive_lr_min: 1e-4
+    adaptive_lr_max: 2e-3
+    actor:
+      _target_: p3.adapted_modules.AdaptedActor
+      has_aux_loss: false
+      p3: ${p3}
+      backbone:
+        active_encoders: [g1]
+        reencode_smpl_g1_recon: false
+        encoders:
+          g1:
+            inputs: ["command_multi_future_nonflat", "motion_anchor_ori_b_mf_nonflat"]
+        decoders:
+          g1_kin:
+            outputs: ["command_multi_future_nonflat", "motion_anchor_ori_b_mf_nonflat"]
+    critic:
+      _target_: p3.adapted_modules.AdaptedCritic
+      p3: ${p3}
+
+callbacks:
+  model_save:
+    save_frequency: 250

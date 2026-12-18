@@ -58,10 +58,11 @@ Parameter counts (G1 encoder + decoders + action std; teleop/SMPL encoders inact
 
 ```
 p3/                 adapter, LoRA, observation rewriting, SONIC hooks (Python package)
-sonic_patches/      idempotent edits to the SONIC checkout + new robot configs (apply.py)
+sonic_patches/      idempotent edits to the SONIC checkout, experiment configs, new robots (apply.py)
 configs/robots/     joint order, default pose and action scale of each robot (JSON)
-configs/mapping/    joint maps (YAML)
-scripts/            data selection and preparation, robot-info export
+configs/mapping/    joint maps G1 -> robot (YAML)
+configs/retarget/   SOMA Retargeter robot specs for scripts/make_retarget_config.py
+scripts/            data, retargeting, robot setup, training/evaluation drivers, result parsing
 install/            Maxwell setup (setup_maxwell.sh), environment (env.sh), version constraints
 tests/              CPU tests, including an end-to-end check against the released SONIC weights
 ```
@@ -94,11 +95,32 @@ python gear_sonic/train_agent_trl.py +exp=manager/universal_token/all_modes/soni
 ```bash
 python scripts/select_clips.py --metadata <bones_seed>/metadata/seed_metadata_v004.parquet --out $P3_DATA/lists
 bash scripts/prepare_g1_data.sh          # G1 CSVs -> SONIC motion library, for the G1 reproduction
+bash scripts/prepare_soma_bvh.sh         # human SOMA BVH clips of the locomotion set, for retargeting
+bash scripts/run_g1_baseline.sh          # released checkpoint on G1 + adapter check (results/eval_g1.csv)
 ```
 
 Locomotion set: "Basic Locomotion Neutral", standing, no props, no vertical movement, walking /
 turning / transitions, 2–20 s; 1,200 original+mirror pairs split 80/10/10 by pair
 (1,920 / 240 / 240 clips). A separate random set of 600 clips covers the whole dataset for evaluation.
+
+## Adding a robot (dry-run on Unitree H2, then Fauna Sprout)
+
+Every step below was checked on G1 and H2 against what SONIC and SOMA Retargeter ship.
+
+| Step | Command | Check |
+| --- | --- | --- |
+| SONIC robot module + assets | `python scripts/make_robot_module.py configs/robots/<robot>_module.yaml` then `python sonic_patches/apply.py --sonic $SONIC` | Isaac Lab / MuJoCo orders and index arrays equal SONIC's G1 and H2 modules (`--check`) |
+| Robot info for the adapter | `python scripts/export_robot_info.py ... --out configs/robots/<robot>.json` | action scales equal SONIC's |
+| Joint map | `python scripts/fit_joint_map.py ... --out configs/mapping/g1_to_<robot>.yaml` | zero-pose joint axes + paired retargets (sign, offset, correlation) |
+| Retargeting setup | `uv --project $P3/ext/soma-retargeter run --with pyyaml python scripts/make_retarget_config.py configs/retarget/<robot>.yaml` | rebuilds the shipped H2 calibration exactly |
+| Retarget the clips | `bash scripts/retarget_bvh.sh <target> $P3_DATA/lists/bvh_members_all.txt $P3_DATA/retarget/<target> 32 [robot dir]` | G1 output vs BONES-SEED G1 CSVs: ~0.4 cm root, ~3.5 deg joints |
+| Motion library | `bash scripts/prepare_robot_data.sh $P3_DATA/retarget/<target> <robot MJCF> $P3_DATA/motion_lib_<robot>` | converter equals SONIC's G1 converter on 240 clips |
+| Experiment config | `python scripts/make_exp_config.py --name <robot> --mjcf <robot>.xml --body-map <bodies>.yaml` | equals the hand-written `sonic_p3_h2.yaml` for H2 |
+| Zero-shot and training | `bash scripts/run_transfer.sh sonic_p3_<robot> <run> $P3_DATA/motion_lib_<robot> <iters> [p3.* overrides]` | `iters=0` evaluates the untrained adapter (B0) |
+
+Results are read with `scripts/summarize_eval.py` (tracking metrics) and `scripts/parse_train_log.py`
+(learning curves). SONIC's motion library takes joint angles as the sum of axis-angle components, so
+a robot's MJCF hinge axes must be +x, +y or +z (the converter checks this).
 
 ## Tests
 

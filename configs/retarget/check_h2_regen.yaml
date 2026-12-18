@@ -1,0 +1,31 @@
+# Check of scripts/make_retarget_config.py: rebuild the bundled Unitree H2 setup from its URDF and
+# compare the computed offsets with the shipped configs (same mapping, weights, masks and scale).
+name: unitree_h2_regen
+vendor: p3check
+urdf: /local_data/mw5945/project3/ext/soma-retargeter/soma_retargeter/assets/robotics/unitree/h2/desc/H2.urdf
+zero_pose: {}
+mapping:
+  Hips: pelvis
+  Chest: torso_link
+  Head: head_yaw_link
+  LeftArm: left_shoulder_roll_link
+  LeftForeArm: left_elbow_link
+  LeftHand: left_wrist_yaw_link
+  RightArm: right_shoulder_roll_link
+  RightForeArm: right_elbow_link
+  RightHand: right_wrist_yaw_link
+  LeftLeg: left_hip_roll_link
+  LeftShin: left_knee_link
+  LeftFoot: left_ankle_pitch_link
+  RightLeg: right_hip_roll_link
+  RightShin: right_knee_link
+  RightFoot: right_ankle_pitch_link
+template: unitree_h2
+smooth_filter:
+  left_shoulder_pitch_link: [0.1, 1.02, 1.02]
+  left_shoulder_roll_link: [1.0, 1.0, 1.3]
+  left_shoulder_yaw_link: [0.3, 1.02, 1.02]
+  right_shoulder_pitch_link: [0.1, 1.02, 1.02]
+  right_shoulder_roll_link: [1.0, 1.3, 1.0]
+  right_shoulder_yaw_link: [0.3, 1.02, 1.02]
+scale: 1.0247527360916138

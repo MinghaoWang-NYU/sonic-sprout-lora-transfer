@@ -1,0 +1,120 @@
+source: g1_model_12_dex
+target: g1_model_12_dex
+note: identity map, used to test the adapter inside SONIC's trainer on G1
+joints:
+  left_hip_pitch_joint:
+    target: left_hip_pitch_joint
+    sign: 1
+    offset: 0.0
+  right_hip_pitch_joint:
+    target: right_hip_pitch_joint
+    sign: 1
+    offset: 0.0
+  waist_yaw_joint:
+    target: waist_yaw_joint
+    sign: 1
+    offset: 0.0
+  left_hip_roll_joint:
+    target: left_hip_roll_joint
+    sign: 1
+    offset: 0.0
+  right_hip_roll_joint:
+    target: right_hip_roll_joint
+    sign: 1
+    offset: 0.0
+  waist_roll_joint:
+    target: waist_roll_joint
+    sign: 1
+    offset: 0.0
+  left_hip_yaw_joint:
+    target: left_hip_yaw_joint
+    sign: 1
+    offset: 0.0
+  right_hip_yaw_joint:
+    target: right_hip_yaw_joint
+    sign: 1
+    offset: 0.0
+  waist_pitch_joint:
+    target: waist_pitch_joint
+    sign: 1
+    offset: 0.0
+  left_knee_joint:
+    target: left_knee_joint
+    sign: 1
+    offset: 0.0
+  right_knee_joint:
+    target: right_knee_joint
+    sign: 1
+    offset: 0.0
+  left_shoulder_pitch_joint:
+    target: left_shoulder_pitch_joint
+    sign: 1
+    offset: 0.0
+  right_shoulder_pitch_joint:
+    target: right_shoulder_pitch_joint
+    sign: 1
+    offset: 0.0
+  left_ankle_pitch_joint:
+    target: left_ankle_pitch_joint
+    sign: 1
+    offset: 0.0
+  right_ankle_pitch_joint:
+    target: right_ankle_pitch_joint
+    sign: 1
+    offset: 0.0
+  left_shoulder_roll_joint:
+    target: left_shoulder_roll_joint
+    sign: 1
+    offset: 0.0
+  right_shoulder_roll_joint:
+    target: right_shoulder_roll_joint
+    sign: 1
+    offset: 0.0
+  left_ankle_roll_joint:
+    target: left_ankle_roll_joint
+    sign: 1
+    offset: 0.0
+  right_ankle_roll_joint:
+    target: right_ankle_roll_joint
+    sign: 1
+    offset: 0.0
+  left_shoulder_yaw_joint:
+    target: left_shoulder_yaw_joint
+    sign: 1
+    offset: 0.0
+  right_shoulder_yaw_joint:
+    target: right_shoulder_yaw_joint
+    sign: 1
+    offset: 0.0
+  left_elbow_joint:
+    target: left_elbow_joint
+    sign: 1
+    offset: 0.0
+  right_elbow_joint:
+    target: right_elbow_joint
+    sign: 1
+    offset: 0.0
+  left_wrist_roll_joint:
+    target: left_wrist_roll_joint
+    sign: 1
+    offset: 0.0
+  right_wrist_roll_joint:
+    target: right_wrist_roll_joint
+    sign: 1
+    offset: 0.0
+  left_wrist_pitch_joint:
+    target: left_wrist_pitch_joint
+    sign: 1
+    offset: 0.0
+  right_wrist_pitch_joint:
+    target: right_wrist_pitch_joint
+    sign: 1
+    offset: 0.0
+  left_wrist_yaw_joint:
+    target: left_wrist_yaw_joint
+    sign: 1
+    offset: 0.0
+  right_wrist_yaw_joint:
+    target: right_wrist_yaw_joint
+    sign: 1
+    offset: 0.0
