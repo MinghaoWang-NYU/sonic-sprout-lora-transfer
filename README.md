@@ -132,7 +132,10 @@ Workers share the queue (a job is claimed by creating `$P3_DATA/jobs/<run>.claim
 first unclaimed job whose motion library exists and whose experiment config passed the smoke test
 (`$P3_DATA/jobs/ready/<exp>`, written by `setup_robot.sh <name> smoke`), and waits while the remaining
 jobs are not ready. `touch $P3_DATA/jobs/stop_gpu<gpu>` stops a worker after its current job
-(`WORKER_ID=gpu4b` names a second worker on the same GPU, stopped by `stop_gpu4b`).
+(`WORKER_ID=gpu4b` names a second worker on the same GPU, stopped by `stop_gpu4b`). Two runs on one
+RTX 6000 Ada each take twice as long (about 6.3 s per iteration), so one worker per GPU is the default.
+`scripts/autoscale.sh jobs/h2.queue 5 15` (tmux session `p3scale`) starts a worker on any GPU that has
+been idle for 15 minutes, up to 5 workers, until no unclaimed job is left.
 `sonic_patches/apply.py` replaces files atomically and leaves identical ones alone, so a robot can be
 set up while other GPUs train.
 
