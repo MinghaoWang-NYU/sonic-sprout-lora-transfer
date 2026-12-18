@@ -136,6 +136,12 @@ jobs are not ready. `touch $P3_DATA/jobs/stop_gpu<gpu>` stops a worker after its
 RTX 6000 Ada each take twice as long (about 6.3 s per iteration), so one worker per GPU is the default.
 `scripts/autoscale.sh jobs/h2.queue 5 15` (tmux session `p3scale`) starts a worker on any GPU that has
 been idle for 15 minutes, up to 5 workers, until no unclaimed job is left.
+`scripts/monitor.py jobs/h2.queue` (tmux session `p3mon`) checks the runs every 5 minutes: when a run
+has been trained and evaluated (validation clips at each checkpoint, test clips at the last, done by
+`run_transfer.sh` right after training) it refreshes that robot's results; a run that ended without
+its test evaluation is re-queued once (evaluation only if its last checkpoint exists); a run whose
+logs stop changing for 20 minutes is flagged. `logs/status.md` has one row per run, `logs/monitor.log`
+the events.
 `sonic_patches/apply.py` replaces files atomically and leaves identical ones alone, so a robot can be
 set up while other GPUs train.
 

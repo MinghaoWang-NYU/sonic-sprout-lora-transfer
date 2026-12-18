@@ -8,6 +8,7 @@
 # Results: $P3_DATA/eval/<run name>_s<step>/{loco_val,loco_test}/metrics_eval.json; logs in
 # $P3/logs/transfer_<run>.log (summary), train_<exp>_<run>.log and each eval dir's eval.log.
 # Environment: EVAL_STEPS (default "250 500 1000 1500 2000 ..." up to iters), NUM_ENVS (4096).
+# EVAL_ONLY=1 skips training and evaluates the run's latest run folder (after a crashed evaluation).
 set -uo pipefail
 exp=$1; run=$2; ml=$(realpath "$3"); iters=$4; shift 4
 source /local_data/mw5945/project3/install/env.sh >/dev/null
@@ -15,7 +16,9 @@ EV=$P3_DATA/eval
 log=$P3/logs/transfer_${run}.log
 echo "[p3] $(date '+%F %T') $run: exp=$exp iters=$iters gpu=$CUDA_VISIBLE_DEVICES overrides: $*" | tee -a "$log"
 
-if [ "$iters" -eq 0 ]; then
+if [ "${EVAL_ONLY:-0}" = 1 ]; then
+  echo "[p3] $(date '+%F %T') $run: evaluation only (training already finished)" | tee -a "$log"
+elif [ "$iters" -eq 0 ]; then
   bash "$P3/scripts/train.sh" "$exp" "$run" num_envs=16 +p3_save_init_only=true \
     ++manager_env.commands.motion.motion_lib_cfg.motion_file="$ml/loco_val" "$@" > /dev/null 2>&1
 else

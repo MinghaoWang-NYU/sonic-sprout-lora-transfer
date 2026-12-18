@@ -39,8 +39,11 @@ while true; do
   fi
   echo "worker=$wid gpu=$CUDA_VISIBLE_DEVICES start=$(date '+%F %T')" > "$P3_DATA/jobs/$job.claimed/info"
   echo "[worker $wid] $(date '+%F %T') $job on GPU $CUDA_VISIBLE_DEVICES: $exp $iters $rest"
+  # <run>.evalonly (written by scripts/monitor.py when only the evaluation crashed): skip training
+  if [ -e "$P3_DATA/jobs/$job.evalonly" ]; then export EVAL_ONLY=1; else export EVAL_ONLY=0; fi
   # eval keeps quoted overrides (lists, dicts) intact and expands $P3_DATA in the motion path
   eval "bash \"$P3/scripts/run_transfer.sh\" $exp $job $ml $iters $rest"
+  rm -f "$P3_DATA/jobs/$job.evalonly"
   echo "end=$(date '+%F %T')" >> "$P3_DATA/jobs/$job.claimed/info"
   echo "[worker] $(date '+%F %T') $job finished"
 done
