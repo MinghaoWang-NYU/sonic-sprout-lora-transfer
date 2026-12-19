@@ -104,8 +104,19 @@ Deadline: report + repository, 2026-12-22 23:59 ET. Plan and rationale: the Clau
 - SONIC's evaluation callback names G1 bodies for its per-part metrics (legs, hands, feet), so the first B0
   evaluation crashed on Sprout; `sonic_patches/apply.py` (eval-body-names) translates them by position
   (robots set up by `make_exp_config.py` list the same 14 bodies in G1's order).
+- [x] M1 (test clips): 99.6% success, MPJPE-L 26.9 mm (H2: 97.5%, 27.4 mm); 98.75% on the validation clips
+      already at iteration 250.
+- Incident 12-18 17:10 - 12-19 00:15: disk quota. Isaac Lab converts the URDF to USD in a new
+  /tmp/IsaacLab/usd_* folder for every process (training, each evaluation, smoke test) and never deletes
+  it; 197 folders (9.3 GB) filled the 10 GB quota on Maxwell's system disk. From 17:10 every new process
+  failed ("Disk quota exceeded"): B1's and B2's evaluations after full training, and the ten runs queued
+  after them, which crashed at start-up within 20 s each and were given up. Fixed: the folders were
+  deleted, and the generated robot module keeps one converted USD in $P3_DATA/usd/<robot> (`usd_dir`,
+  converted again only when the URDF changes). B1 and B2 were re-queued for evaluation only, the ten
+  runs from scratch (old claims in $P3_DATA/jobs/archive_sprout_20261218/).
 - [ ] Runs: `jobs/sprout.queue` (B0, M1, B1, B2, M3, M2, second seeds of M1/B1/B2, S-a, S-b, ranks 4/32/8),
-      started 12-18 14:04 on GPU 6 (about 1.9 hours per 2,000-iteration run).
+      started 12-18 14:04 on GPU 6 (about 1.9 hours per 2,000-iteration run), GPU 7 added 14:59; B0 and M1
+      done, B1 and B2 trained; restarted 12-19 00:18 on GPU 6 (GPU 7 now runs another user's jobs).
 
 ## D. Training runs (`scripts/run_transfer.sh`, ~3 s / iteration at 4096 envs on one GPU)
 - [ ] Sprout: `jobs/sprout.queue`; on 12-18 GPUs 0-5 and 7 run other users' jobs, so one worker runs on GPU 6
