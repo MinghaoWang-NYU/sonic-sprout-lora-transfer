@@ -114,13 +114,16 @@ Deadline: report + repository, 2026-12-22 23:59 ET. Plan and rationale: the Clau
   deleted, and the generated robot module keeps one converted USD in $P3_DATA/usd/<robot> (`usd_dir`,
   converted again only when the URDF changes). B1 and B2 were re-queued for evaluation only, the ten
   runs from scratch (old claims in $P3_DATA/jobs/archive_sprout_20261218/).
-- [ ] Runs: `jobs/sprout.queue` (B0, M1, B1, B2, M3, M2, second seeds of M1/B1/B2, S-a, S-b, ranks 4/32/8),
-      started 12-18 14:04 on GPU 6 (about 1.9 hours per 2,000-iteration run), GPU 7 added 14:59; B0 and M1
-      done, B1 and B2 trained; restarted 12-19 00:18 on GPU 6 (GPU 7 now runs another user's jobs).
+- [x] Runs: `jobs/sprout.queue` (B0, M1, B1, B2, M3, M2, second seeds of M1/B1/B2, S-a, S-b, ranks 4/32/8),
+      started 12-18 14:04 on GPU 6 (about 1.9 hours per 2,000-iteration run), GPU 7 added 14:59; restarted
+      12-19 00:18 after the disk-quota incident; `scripts/autoscale.sh` added GPUs 1, 0, 4 and 5 overnight;
+      all 14 done 12-19 07:06. Test success % / MPJPE-L mm (second seed): B0 2.5 / 53.2; M1 99.6 / 26.9
+      (99.6 / 26.0); B1 99.2 / 26.4 (98.8 / 25.8); B2 89.2 / 36.1 (89.6 / 36.9); M3 99.2 / 26.8; M2 85.4 / 37.0;
+      rank 4 / 8 / 32: 99.2 / 27.7, 100.0 / 28.3, 99.6 / 27.2; S-b 85.0 / 38.4; S-a 83.3 / 38.4
+      (`results/eval_sprout.csv`, `results/figures/sprout_*`).
 
 ## D. Training runs (`scripts/run_transfer.sh`, ~3 s / iteration at 4096 envs on one GPU)
-- [ ] Sprout: `jobs/sprout.queue`; on 12-18 GPUs 0-5 and 7 run other users' jobs, so one worker runs on GPU 6
-      and `scripts/autoscale.sh` (session p3scale) adds any GPU that stays idle for 15 minutes.
+- [x] Sprout: `jobs/sprout.queue`, all 14 runs done 12-19 07:06 (see C).
 
 ## E. Analysis and delivery
 - [ ] Results table, learning curves, rank sweep, scope/interface comparison, failure analysis (figures in English).

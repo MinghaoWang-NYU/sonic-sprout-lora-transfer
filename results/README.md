@@ -10,7 +10,9 @@ Procrustes-aligned in mm, velocity and acceleration errors, feet-only global MPJ
 - `eval_h2.csv`: transfer to Unitree H2 with SONIC's shipped H2 files; `<run>_s<step>` = checkpoint
   after <step> iterations (`h2_b0_s0` = zero-shot adapter).
 - `eval_h2p3.csv`: the same transfer with H2 rebuilt from its URDF by our own scripts (robot type
-  `h2p3`, the path Sprout will take).
+  `h2p3`, the path Sprout takes).
+- `eval_sprout.csv`: transfer to Fauna Sprout (model from fauna-lab via `scripts/get_sprout.sh`, set up
+  with `scripts/setup_robot.sh sprout ...`); same run naming.
 - `curves/`: per-iteration training statistics from `scripts/parse_train_log.py`; mean episode
   length and return are SONIC's, over the last 100 finished episodes.
 - `figures/`: `<robot>_training` (episode length and return, trailing median over 25 iterations)
