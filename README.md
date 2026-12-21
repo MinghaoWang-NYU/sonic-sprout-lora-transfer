@@ -1,7 +1,6 @@
 # Transferring a Pretrained Humanoid Motion Tracker to New Robots with a Joint Map and LoRA
 
-NYU CS-GY 6953 Deep Learning, Fall 2026, Project 3 · Minghao Wang, Xinyue Chen, Ningning Han ·
-Report: [report/main.pdf](report/main.pdf)
+NYU CS-GY 6953 Deep Learning, Fall 2026, Project 3 · Minghao Wang, Xinyue Chen, Ningning Han
 
 [SONIC](https://nvlabs.github.io/GEAR-SONIC/) is NVIDIA's motion-tracking policy for humanoids, released
 only for the Unitree G1. We transfer it to Unitree H2 and Fauna Sprout: a hand-written joint map converts
@@ -47,10 +46,9 @@ p3/              adapter: joint map, observation rewriting, LoRA, adapted actor 
 sonic_patches/   edits, new robots and experiment configs for the SONIC checkout (apply.py)
 configs/         robot info, joint maps G1 -> robot, retargeting specs
 jobs/            experiment queues
-scripts/         data, robot setup, training, evaluation, analysis, report figures
+scripts/         data, robot setup, training, evaluation, analysis
 install/         environment setup
 results/         evaluation tables, learning curves, figures, failure analysis
-report/          report: LaTeX source and PDF
 tests/           CPU tests of the adapter
 ```
 
@@ -93,7 +91,7 @@ mkdir -p $P3_DATA/jobs/ready && touch $P3_DATA/jobs/ready/sonic_p3_h2   # lets w
 # 3. Sprout: model, then MJCF, SONIC robot module, joint map, retargeting, motion library, config, smoke test
 bash scripts/get_sprout.sh
 bash scripts/setup_robot.sh sprout mjcf module info retarget map data config smoke
-#    the same with h2p3 rebuilds H2 from its URDF ("H2 via our pipeline" in the report)
+#    the same with h2p3 rebuilds H2 from its URDF (results/eval_h2p3.csv)
 
 # 4. The queued runs: one worker per GPU
 CUDA_VISIBLE_DEVICES=0 bash scripts/worker.sh jobs/h2.queue
@@ -108,11 +106,6 @@ for robot in h2 h2p3 sprout; do bash scripts/collect_results.sh $robot; done
 bash scripts/record_rollouts.sh sonic_p3_sprout sprout_m1 $P3_DATA/motion_lib_sprout
 python scripts/failure_analysis.py --data $P3_DATA --runs $(ls $P3_DATA/rollouts) --out results/failure_analysis.json
 MUJOCO_GL=egl python scripts/render_rollouts.py <clip .npz files> --mjcf <robot MJCF> --label <run> --out <dir>
-
-# 7. Report
-python scripts/make_report_figures.py --frames <dir of video frames named <run>_t<time>.png>
-python scripts/make_report_tables.py
-cd report && latexmk -pdf main.tex
 ```
 
 `run_transfer.sh` trains a run, then evaluates its checkpoints on the validation clips and the last one on
@@ -125,8 +118,8 @@ the test clips; 0 iterations evaluates the untrained adapter (B0).
   learning rate adapted to a KL target of 0.01.
 - 2,000 iterations per run. LoRA: r = 16, α = 32, learning rate 2e-4 (adapted within 1e-4 to 2e-3).
   B1 and B2: SONIC's fine-tuning rate, 2e-5 (within 1e-5 to 2e-4).
-- Configs: `sonic_patches/config/exp/manager/universal_token/all_modes/sonic_p3_<robot>.yaml` plus the
-  overrides in `jobs/*.queue`; Table IV of the report lists every setting.
+- Every setting is in `sonic_patches/config/exp/manager/universal_token/all_modes/sonic_p3_<robot>.yaml`
+  plus the overrides in `jobs/*.queue`.
 - Compute: one NVIDIA RTX 6000 Ada per run, 1.4–1.8 h per H2 run and 1.7–2.4 h per Sprout run;
   27 runs, 49 GPU-hours.
 

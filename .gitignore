@@ -33,15 +33,10 @@ Thumbs.db
 *.mp4
 configs/mapping/*.draft.yaml
 
-# LaTeX build files (report/main.pdf is kept)
-report/*.aux
-report/*.bbl
-report/*.blg
-report/*.fdb_latexmk
-report/*.fls
-report/*.log
-report/*.out
-report/*.synctex.gz
+# course report and the scripts that build its figures and tables: kept locally, not part of this repository
+report/
+scripts/make_report_figures.py
+scripts/make_report_tables.py
 
 # working notes, kept locally
 TODO.md
