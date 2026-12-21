@@ -18,6 +18,9 @@ Procrustes-aligned in mm, velocity and acceleration errors, feet-only global MPJ
 - `figures/`: `<robot>_training` (episode length and return, trailing median over 25 iterations)
   and `<robot>_checkpoints` (validation success and MPJPE-L per checkpoint), from
   `scripts/plot_results.py`.
+- `failure_analysis.json`: per-clip outcomes of every run's test clips, failure rates by motion
+  class, tilt and root height at failure, per-joint errors and root drift over time
+  (`scripts/failure_analysis.py`; figures in `report/figures/`).
 
 `bash scripts/collect_results.sh <robot>` rebuilds the curves, the robot's evaluation table and its
 figures from all runs so far.

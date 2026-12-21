@@ -32,3 +32,16 @@ Thumbs.db
 # rendered videos (large; copied to the laptop, not committed)
 *.mp4
 configs/mapping/*.draft.yaml
+
+# LaTeX build files (report/main.pdf is kept)
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.log
+report/*.out
+report/*.synctex.gz
+
+# working notes, kept locally
+TODO.md
